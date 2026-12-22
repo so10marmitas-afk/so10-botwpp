@@ -42,6 +42,7 @@ function makeBot(deps) {
     if (!Object.keys(d.items).length && !Object.keys(d.drinks).length) { s.pending = null; return HOWTO(s); }
     if (d.delivery === null) { s.pending = 'delivery'; return L(s, 'É para *entrega* ou você vai *retirar* aqui?', '¿Es para *entrega a domicilio* o vas a *recoger* aquí?'); }
     if (d.delivery && !d.address) { s.pending = 'address'; return L(s, 'Qual o endereço? (rua, número e bairro)', '¿Cuál es la dirección? (calle, número y barrio)'); }
+    if (!d.pay && s.pixProof && deps.now() - s.pixProof < 3 * 3600e3) d.pay = 'pix';
     if (!d.pay) { s.pending = 'pay'; return L(s, 'Vai pagar no *Pix* ou em *dinheiro*?', '¿Vas a pagar con *Pix* o en *efectivo*?'); }
     if (d.pay === 'dinheiro' && d.change === undefined) { s.pending = 'change'; return L(s, 'Precisa de troco? Diga *sem troco* ou para quanto (ex: _troco para 50_).', '¿Necesitas cambio? Di *sin cambio* o para cuánto (ej: _cambio para 50_).'); }
     const { lines, sub } = summary(m, d, s);
@@ -89,9 +90,23 @@ function makeBot(deps) {
       if (!deps.observe) s.mutedUntil = now + HUMAN_MUTE_MS; s.d = fresh(); s.step = 'idle'; s.pending = null; s.amb = [];
       return { replies: [msg || L(s, 'Já chamei alguém da equipe para te atender. Aguarde um instante, por favor! 🙏', 'Ya llamé a alguien del equipo para atenderte. Espera un momento, por favor. 🙏')], handoff: reason };
     };
+    if (kind === 'image' || kind === 'document') {
+      s.pixProof = now;
+      await deps.handoff({ phone, name, reason: 'Imagem/comprovante recebido (conferir o Pix)', text });
+      return { replies: [L(s, 'Recebi seu comprovante, obrigado! 🙏 A equipe vai conferir o Pix. Agora me diga o que você quer pedir.', '¡Recibí tu comprobante, gracias! 🙏 El equipo va a verificar el Pix. Ahora dime qué quieres pedir.')], handoff: 'comprovante' };
+    }
     if (kind !== 'text') return hand('Mensagem de ' + (kind === 'audio' ? 'áudio' : kind), kind === 'audio' ? L(s, 'Recebi seu áudio! Vou chamar alguém da equipe para te responder. Se preferir, pode escrever o pedido aqui. 🙏', '¡Recibí tu audio! Voy a llamar a alguien del equipo para responderte. Si prefieres, puedes escribir tu pedido aquí. 🙏') : null);
     const m = await deps.menu();
     const p = parse(text, { dishes: m.dishes, drinks: m.drinks });
+    const nt = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (/\b(paguei|ja paguei|pagamento feito|fiz o pix|pix feito|enviei o pix|mandei o pix|comprovante|ya pague|pague|hice el pix|ya hice el pago|transferi)\b/.test(nt)) {
+      s.pixProof = now;
+      if (!p.hasOrderData) {
+        await deps.handoff({ phone, name, reason: 'Cliente diz que pagou o Pix (conferir)', text });
+        s.lang = p.es ? 'es' : s.lang;
+        return { replies: [L(s, 'Obrigado! 🙏 A equipe vai conferir o Pix. Agora me diga o que você quer pedir.', '¡Gracias! 🙏 El equipo va a verificar el Pix. Ahora dime qué quieres pedir.')], handoff: 'comprovante' };
+      }
+    }
     if (p.es) s.lang = 'es'; else if (/\b(voce|obrigad[oa]|quero|marmita|dinheiro|oi|ola)\b/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) s.lang = 'pt';
 
     if (p.wantsHuman) return hand('Cliente pediu atendente');
@@ -112,11 +127,12 @@ function makeBot(deps) {
       Object.entries(d.items).forEach(([id, qty]) => items.push({ kind: 'dish', id, qty }));
       Object.entries(d.drinks).forEach(([id, qty]) => items.push({ kind: 'drink', id, qty }));
       try {
-        const r = await deps.createOrder({ channel: 'whatsapp', is_delivery: !!d.delivery, address: d.address || '', phone, name: d.name || name || '', pay_method: d.pay, cash_change_for_cents: d.pay === 'dinheiro' && d.change ? d.change : null, items });
+        const r = await deps.createOrder({ channel: 'whatsapp', is_delivery: !!d.delivery, address: d.address || '', phone, name: d.name || name || '', pay_method: d.pay, cash_change_for_cents: d.pay === 'dinheiro' && d.change ? d.change : null, items, notes: (s.pixProof && d.pay === 'pix') ? 'Cliente enviou comprovante Pix antes do pedido' : '' });
         s.d = fresh(); s.step = 'idle'; s.pending = null; s.fails = 0; s.amb = [];
         let msg = L(s, `✅ Pedido *#${r.number}* recebido!\n`, `✅ ¡Pedido *#${r.number}* recibido!\n`);
+        const hadProof = !!s.pixProof; s.pixProof = null;
         if (r.fee_pending) msg += L(s, 'Estamos confirmando a taxa de entrega e já te aviso o valor total' + (d.pay === 'pix' ? ' e a chave Pix' : '') + '.', 'Estamos confirmando el costo de entrega y te aviso el total' + (d.pay === 'pix' ? ' y la clave Pix' : '') + '.');
-        else msg += `Total: *${brl(r.total_cents)}*.` + (d.pay === 'pix' && m.pixKey ? L(s, `\nChave Pix: *${m.pixKey}*\nDepois de pagar, me mande o comprovante.`, `\nClave Pix: *${m.pixKey}*\nDespués de pagar, envíame el comprobante.`) : '');
+        else msg += `Total: *${brl(r.total_cents)}*.` + (d.pay === 'pix' && m.pixKey && !hadProof ? L(s, `\nChave Pix: *${m.pixKey}*\nDepois de pagar, me mande o comprovante.`, `\nClave Pix: *${m.pixKey}*\nDespués de pagar, envíame el comprobante.`) : '');
         return { replies: [msg], order: r };
       } catch (e) {
         return hand('Erro ao criar pedido: ' + (e && e.message), L(s, 'Não consegui registrar agora. Já chamei alguém da equipe para finalizar com você. 🙏', 'No pude registrarlo ahora. Ya llamé a alguien del equipo para terminar contigo. 🙏'));

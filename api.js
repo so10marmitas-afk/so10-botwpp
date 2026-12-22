@@ -33,4 +33,14 @@ const handoff = async ({ phone, name, reason, text }) => rest('handoffs', { meth
 const log = async (row) => rest('bot_log', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(row) });
 const toNotify = async () => rest(`orders?day=eq.${today()}&channel=eq.whatsapp&phone=not.is.null&status=neq.cancelado&select=id,number,phone,status,paid,pay_method,is_delivery,fee_pending,total_cents,delivery_fee_cents,wa_notified`);
 const markNotified = async (id, key) => rest(`orders?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ wa_notified: key }) });
-module.exports = { log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+let blk = { at: 0, set: new Set() };
+async function isBlocked(phone) {
+  if (Date.now() - blk.at > 60000) { try { blk = { at: Date.now(), set: new Set((await rest('bot_blocklist?select=phone')).map((x) => x.phone)) }; } catch (e) { blk.at = Date.now() - 50000; } }
+  return blk.set.has(phone);
+}
+// todo contato que escreve vira cliente (sem autorizacao de propaganda); nao sobrescreve dados existentes
+const touchCustomer = async (phone, name) => {
+  await rest('customers?on_conflict=phone', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ phone, name: name || null, marketing_opt_in: false, source: 'whatsapp' }) });
+  await rest(`customers?phone=eq.${phone}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ last_contact_at: new Date().toISOString() }) });
+};
+module.exports = { isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };

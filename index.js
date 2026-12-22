@@ -71,6 +71,8 @@ async function start() {
         if (!jid || jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter') || !msg.message) continue;
         const phone = phoneOf(jid);
         if (msg.key.fromMe) { if (sentIds.has(msg.key.id)) continue; await bot.onMessage({ phone, fromMe: true }); if (OBSERVE) await safe(api.log({ phone, dir: 'human', kind: kindOf(msg.message), text: textOf(msg.message) })); continue; } // equipe respondeu: bot se cala
+        if (await api.isBlocked(phone)) { await safe(api.log({ phone, dir: 'note', kind: 'text', text: 'Número na lista "não atender": robô ignorou.' })); continue; }
+        await safe(api.touchCustomer(phone, msg.pushName));
         const m = msg.message, kind = kindOf(m);
         const txt = textOf(m);
         if (OBSERVE) await safe(api.log({ phone, dir: 'in', kind, text: txt, meta: { name: msg.pushName || null } }));
