@@ -32,10 +32,21 @@ async function send(jid, text) {
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState('/data/auth');
   const { version } = await fetchLatestBaileysVersion();
+  let pairAsked = false;
   sock = makeWASocket({ version, auth: state, logger: pino({ level: 'warn' }), browser: ['SO10', 'Chrome', '1.0'], markOnlineOnConnect: false });
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-    if (qr) { console.log('Escaneie o QR code no WhatsApp (Aparelhos conectados):'); qrcode.generate(qr, { small: true }); }
+    if (qr && process.env.PAIR_PHONE && !state.creds.registered) {
+      if (!pairAsked) {
+        pairAsked = true;
+        sock.requestPairingCode(process.env.PAIR_PHONE.replace(/\D/g, '')).then((c) => {
+          console.log('\n=====================================');
+          console.log('CODIGO PARA CONECTAR: ' + c);
+          console.log('No WhatsApp: Aparelhos conectados > Conectar aparelho > Conectar com numero de telefone, e digite o codigo.');
+          console.log('=====================================\n');
+        }).catch((e) => { pairAsked = false; console.log('Falha ao gerar codigo: ' + e.message); });
+      }
+    } else if (qr) { console.log('Escaneie o QR code no WhatsApp (Aparelhos conectados):'); qrcode.generate(qr, { small: true }); }
     if (connection === 'open') { ready = true; console.log('WhatsApp conectado. Modo ' + (OBSERVE ? 'OBSERVADOR (nao responde ninguem)' : 'ATIVO')); }
     if (connection === 'close') {
       ready = false; const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
