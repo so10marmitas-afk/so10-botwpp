@@ -1,7 +1,7 @@
 'use strict';
 // Liga o bot ao WhatsApp (Baileys, API nao oficial) e ao Supabase.
 const fs = require('fs');
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, jidNormalizedUser } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, jidNormalizedUser, Browsers } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode-terminal');
 const pino = require('pino');
 const api = require('./api'); const { makeBot } = require('./flow'); const N = require('./notifier');
@@ -34,7 +34,7 @@ async function start() {
   const { state, saveCreds } = await useMultiFileAuthState('/data/auth');
   const { version } = await fetchLatestBaileysVersion();
   let pairAsked = false;
-  sock = makeWASocket({ version, auth: state, logger: pino({ level: 'warn' }), browser: ['SO10', 'Chrome', '1.0'], markOnlineOnConnect: false });
+  sock = makeWASocket({ version, auth: state, logger: pino({ level: 'warn' }), browser: Browsers.ubuntu('Chrome'), markOnlineOnConnect: false });
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr && process.env.PAIR_PHONE && !state.creds.registered) {
