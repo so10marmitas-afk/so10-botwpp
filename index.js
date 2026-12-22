@@ -1,0 +1,80 @@
+'use strict';
+// Liga o bot ao WhatsApp (Baileys, API nao oficial) e ao Supabase.
+const fs = require('fs');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, jidNormalizedUser } = require('@whiskeysockets/baileys');
+const qrcode = require('qrcode-terminal');
+const pino = require('pino');
+const api = require('./api'); const { makeBot } = require('./flow'); const N = require('./notifier');
+
+// OBSERVE=1 (padrao): le e analisa as conversas, mas NAO responde, NAO cria pedido e NAO abre atendimento.
+const OBSERVE = process.env.OBSERVE !== '0';
+const safe = (p) => p.catch((e) => console.error('log', e.message));
+let curPhone = null;
+const bot = makeBot({
+  observe: OBSERVE, now: Date.now, menu: api.menu, lastOrder: api.lastOrder,
+  createOrder: OBSERVE ? async () => ({ number: 'SIMULADO', total_cents: 0, fee_pending: true }) : api.createOrder,
+  handoff: OBSERVE ? async (h) => { await safe(api.log({ phone: h.phone, dir: 'note', text: 'ROBO CHAMARIA ATENDENTE: ' + h.reason })); } : api.handoff
+});
+const DELAY = () => 1200 + Math.random() * 1800; // pausa humana antes de responder
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let sock, ready = false; const sentIds = new Set();
+
+const phoneOf = (jid) => String(jid).split('@')[0].split(':')[0].replace(/^55/, '');
+const textOf = (m) => m.conversation || (m.extendedTextMessage && m.extendedTextMessage.text) || (m.buttonsResponseMessage && m.buttonsResponseMessage.selectedDisplayText) || '';
+function kindOf(m) {
+  if (m.audioMessage) return 'audio'; if (m.imageMessage) return 'imagem'; if (m.videoMessage) return 'vídeo'; if (m.documentMessage) return 'documento';
+  if (m.stickerMessage) return 'figurinha'; if (m.locationMessage) return 'localização'; if (m.contactMessage) return 'contato'; return 'text';
+}
+async function send(jid, text) {
+  if (OBSERVE) return; // modo observador: nunca envia
+  await sock.sendPresenceUpdate('composing', jid); await sleep(DELAY()); const sent = await sock.sendMessage(jid, { text }); if (sent && sent.key) { sentIds.add(sent.key.id); if (sentIds.size > 500) sentIds.delete(sentIds.values().next().value); } await sock.sendPresenceUpdate('paused', jid); }
+
+async function start() {
+  const { state, saveCreds } = await useMultiFileAuthState('/data/auth');
+  const { version } = await fetchLatestBaileysVersion();
+  sock = makeWASocket({ version, auth: state, logger: pino({ level: 'warn' }), browser: ['SO10', 'Chrome', '1.0'], markOnlineOnConnect: false });
+  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    if (qr) { console.log('Escaneie o QR code no WhatsApp (Aparelhos conectados):'); qrcode.generate(qr, { small: true }); }
+    if (connection === 'open') { ready = true; console.log('WhatsApp conectado. Modo ' + (OBSERVE ? 'OBSERVADOR (nao responde ninguem)' : 'ATIVO')); }
+    if (connection === 'close') {
+      ready = false; const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
+      if (code === DisconnectReason.loggedOut) { console.log('Sessão encerrada. Apague /data/auth e escaneie o QR de novo.'); process.exit(1); }
+      setTimeout(start, 3000);
+    }
+  });
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    for (const msg of messages) {
+      try {
+        const jid = msg.key.remoteJid;
+        if (!jid || jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter') || !msg.message) continue;
+        const phone = phoneOf(jid);
+        if (msg.key.fromMe) { if (sentIds.has(msg.key.id)) continue; await bot.onMessage({ phone, fromMe: true }); if (OBSERVE) await safe(api.log({ phone, dir: 'human', kind: kindOf(msg.message), text: textOf(msg.message) })); continue; } // equipe respondeu: bot se cala
+        const m = msg.message, kind = kindOf(m);
+        const txt = textOf(m);
+        if (OBSERVE) await safe(api.log({ phone, dir: 'in', kind, text: txt, meta: { name: msg.pushName || null } }));
+        const res = await bot.onMessage({ phone, name: msg.pushName, text: txt, kind });
+        for (const r of res.replies) { if (OBSERVE) await safe(api.log({ phone, dir: 'bot', text: r })); else await send(jid, r); }
+      } catch (e) { console.error('erro na mensagem', e.message); }
+    }
+  });
+}
+
+// avisos de status
+setInterval(async () => {
+  if (!ready || OBSERVE) return;
+  try {
+    const m = await api.menu();
+    for (const o of await api.toNotify()) {
+      const key = N.stateKey(o);
+      if (o.wa_notified == null) { await api.markNotified(o.id, key); continue; } // primeiro registro: so memoriza
+      if (o.wa_notified === key) continue;
+      const text = N.message(o, o.wa_notified, m.pixKey);
+      await api.markNotified(o.id, key);
+      if (text) await send('55' + o.phone + '@s.whatsapp.net', text);
+    }
+  } catch (e) { console.error('notificador', e.message); }
+}, 10000);
+
+start();

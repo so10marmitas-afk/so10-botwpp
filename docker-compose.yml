@@ -1,0 +1,11 @@
+services:
+  so10-bot:
+    build: .
+    container_name: so10-bot
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - so10-auth:/data
+    # nao expoe nenhuma porta: o bot so faz conexoes de saida
+volumes:
+  so10-auth:
