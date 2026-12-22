@@ -29,6 +29,7 @@ async function send(jid, text) {
   if (OBSERVE) return; // modo observador: nunca envia
   await sock.sendPresenceUpdate('composing', jid); await sleep(DELAY()); const sent = await sock.sendMessage(jid, { text }); if (sent && sent.key) { sentIds.add(sent.key.id); if (sentIds.size > 500) sentIds.delete(sentIds.values().next().value); } await sock.sendPresenceUpdate('paused', jid); }
 
+let wipes = 0;
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState('/data/auth');
   const { version } = await fetchLatestBaileysVersion();
@@ -50,7 +51,15 @@ async function start() {
     if (connection === 'open') { ready = true; console.log('WhatsApp conectado. Modo ' + (OBSERVE ? 'OBSERVADOR (nao responde ninguem)' : 'ATIVO')); }
     if (connection === 'close') {
       ready = false; const code = lastDisconnect && lastDisconnect.error && lastDisconnect.error.output && lastDisconnect.error.output.statusCode;
-      if (code === DisconnectReason.loggedOut) { console.log('Sessão encerrada. Apague /data/auth e escaneie o QR de novo.'); process.exit(1); }
+      const why = lastDisconnect && lastDisconnect.error && lastDisconnect.error.message;
+      console.log('[conexao fechada] codigo=' + code + ' motivo=' + why);
+      if (code === DisconnectReason.loggedOut) {
+        wipes++;
+        try { require('fs').rmSync('/data/auth', { recursive: true, force: true }); } catch (e) {}
+        if (wipes > 3) { console.log('Sessão recusada 3 vezes (codigo ' + code + '). Parando para nao insistir no WhatsApp. Me mande este log.'); process.exit(1); }
+        console.log('Sessão antiga apagada. Tentando de novo em 15s (' + wipes + '/3)...');
+        return setTimeout(start, 15000);
+      }
       setTimeout(start, 3000);
     }
   });
