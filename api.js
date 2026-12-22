@@ -1,14 +1,28 @@
 'use strict';
 // Acesso ao Supabase (REST). Usa a chave de servico: so no servidor, nunca no navegador.
-const URL_ = process.env.SUPABASE_URL, KEY = process.env.SUPABASE_SERVICE_KEY;
-const H = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
+const URL_ = process.env.SUPABASE_URL || 'https://qrotmbhaojzaqcieflkp.supabase.co';
+// chave publica (a mesma do site). O robo entra com e-mail e senha de uma conta propria da equipe.
+const ANON = process.env.SUPABASE_ANON_KEY || 'sb_publishable_FBUgUV31ZQamp7F3rvTYSA_VEBE2gll';
+const SERVICE = process.env.SUPABASE_SERVICE_KEY && /^(sb_secret_|eyJ)/.test(process.env.SUPABASE_SERVICE_KEY) ? process.env.SUPABASE_SERVICE_KEY : '';
+let tok = { v: '', exp: 0 };
+async function token() {
+  if (SERVICE) return SERVICE;
+  if (tok.v && Date.now() < tok.exp) return tok.v;
+  const r = await fetch(URL_ + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: process.env.BOT_EMAIL, password: process.env.BOT_PASSWORD }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error('login do robo falhou: ' + (j.msg || j.error_description || r.status));
+  tok = { v: j.access_token, exp: Date.now() + Math.max(60, (j.expires_in || 3600) - 300) * 1000 };
+  return tok.v;
+}
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 const dow = (d) => new Date(d + 'T12:00:00').getDay();
 async function rest(path, opt = {}) {
+  const t = await token();
+  const H = { apikey: SERVICE || ANON, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' };
   const r = await fetch(URL_ + '/rest/v1/' + path, { ...opt, headers: { ...H, ...(opt.headers || {}) } });
-  const t = await r.text();
-  if (!r.ok) { const e = new Error(t.slice(0, 300)); e.status = r.status; throw e; }
-  return t ? JSON.parse(t) : null;
+  const txt = await r.text();
+  if (!r.ok) { const e = new Error(txt.slice(0, 300)); e.status = r.status; throw e; }
+  return txt ? JSON.parse(txt) : null;
 }
 let cache = { at: 0, v: null };
 async function menu() {
