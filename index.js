@@ -99,4 +99,18 @@ setInterval(async () => {
   } catch (e) { console.error('notificador', e.message); }
 }, 10000);
 
+// batimento: avisa a equipe que o robo esta ligado (tambem mantem o Supabase ativo)
+const beat = () => api.heartbeat({ at: new Date().toISOString(), connected: ready, observe: OBSERVE }).catch((e) => console.error('heartbeat', e.message));
+setInterval(beat, 60000); beat();
+// backup diario depois do expediente (15h, horario de Sao Paulo)
+let lastBackup = '';
+setInterval(async () => {
+  const sp = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+  const day = api.today();
+  if (sp.getHours() >= 15 && lastBackup !== day) {
+    lastBackup = day;
+    try { const r = await require('./backup').run(api.rest, day); console.log('backup ok', r); } catch (e) { lastBackup = ''; console.error('backup falhou', e.message); }
+  }
+}, 5 * 60000);
+
 start();

@@ -6,6 +6,8 @@ services:
     env_file: .env
     volumes:
       - so10-auth:/data
+      - so10-backups:/backups
     # nao expoe nenhuma porta: o bot so faz conexoes de saida
 volumes:
   so10-auth:
+  so10-backups:

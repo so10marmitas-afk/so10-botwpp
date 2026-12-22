@@ -43,4 +43,5 @@ const touchCustomer = async (phone, name) => {
   await rest('customers?on_conflict=phone', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ phone, name: name || null, marketing_opt_in: false, source: 'whatsapp' }) });
   await rest(`customers?phone=eq.${phone}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ last_contact_at: new Date().toISOString() }) });
 };
-module.exports = { isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+const heartbeat = async (v) => rest('settings?key=eq.bot_heartbeat', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ value: v }) });
+module.exports = { rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
