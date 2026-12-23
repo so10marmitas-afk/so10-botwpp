@@ -17,6 +17,7 @@ const bot = makeBot({
 });
 const DELAY = () => 1200 + Math.random() * 1800; // pausa humana antes de responder
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const stat = { events: 0, lastType: null, lastAt: null };
 let sock, ready = false; const sentIds = new Set();
 
 const phoneOf = (jid) => String(jid).split('@')[0].split(':')[0].replace(/^55/, '');
@@ -64,10 +65,14 @@ async function start() {
     }
   });
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+    stat.events++; stat.lastType = type; stat.lastAt = new Date().toISOString();
+    console.log('[recebido] tipo=' + type + ' qtd=' + messages.length + ' ' + messages.map((m) => (m.key.remoteJid || '?') + (m.key.fromMe ? '(eu)' : '')).join(','));
     for (const msg of messages) {
       try {
-        const jid = msg.key.remoteJid;
+        const ts = Number(msg.messageTimestamp && msg.messageTimestamp.low !== undefined ? msg.messageTimestamp.low : msg.messageTimestamp) || 0;
+        if (type !== 'notify' && !(ts && Date.now() / 1000 - ts < 180)) continue; // 'append' so vale se for recente
+        let jid = msg.key.remoteJid;
+        if (jid && jid.endsWith('@lid') && msg.key.remoteJidAlt) jid = msg.key.remoteJidAlt; // WhatsApp novo manda o numero por ID interno
         if (!jid || jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter') || !msg.message) continue;
         const phone = phoneOf(jid);
         if (msg.key.fromMe) { if (sentIds.has(msg.key.id)) continue; await bot.onMessage({ phone, fromMe: true }); if (OBSERVE) await safe(api.log({ phone, dir: 'human', kind: kindOf(msg.message), text: textOf(msg.message) })); continue; } // equipe respondeu: bot se cala
@@ -100,7 +105,7 @@ setInterval(async () => {
 }, 10000);
 
 // batimento: avisa a equipe que o robo esta ligado (tambem mantem o Supabase ativo)
-const beat = () => api.heartbeat({ at: new Date().toISOString(), connected: ready, observe: OBSERVE }).catch((e) => console.error('heartbeat', e.message));
+const beat = () => api.heartbeat({ at: new Date().toISOString(), connected: ready, observe: OBSERVE, recv: stat.events, last_type: stat.lastType, last_recv: stat.lastAt }).catch((e) => console.error('heartbeat', e.message));
 setInterval(beat, 60000); beat();
 // backup diario depois do expediente (15h, horario de Sao Paulo)
 let lastBackup = '';
