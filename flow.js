@@ -117,6 +117,18 @@ function makeBot(deps) {
       if (o) { const T = s.lang === 'es' ? { novo: 'recibido, va a entrar a la cocina', preparando: 'en preparación', pronto: 'listo' + (o.is_delivery ? ', ya sale a entrega' : ', puedes recogerlo'), em_entrega: 'en camino', entregue: 'entregado', cancelado: 'cancelado' } : { novo: 'recebido, vai entrar na cozinha', preparando: 'sendo preparado', pronto: 'pronto' + (o.is_delivery ? ', já já sai para entrega' : ', pode retirar'), em_entrega: 'a caminho', entregue: 'entregue', cancelado: 'cancelado' }; return { replies: [L(s, `Seu pedido *#${o.number}* está ${T[o.status] || o.status}.`, `Tu pedido *#${o.number}* está ${T[o.status] || o.status}.`) + (o.pay_method === 'pix' && !o.paid ? L(s, '\nAinda não identificamos o Pix.', '\nTodavía no identificamos el Pix.') : '')] }; }
     }
     if (!m.open) return { replies: [menuText(m, s)] };
+    if (!p.hasOrderData && !p.yes && !p.no) {
+      const again = s.step !== 'idle' ? '\n\n' + ask(m, s) : '';
+      let faq = null;
+      if (/\b(quanto (custa|e|fica|sai)|preco|valor)\b/.test(nt) && !/entrega|taxa|frete/.test(nt)) faq = 'A marmita (½ kg) é *R$ 10*. Suco natural R$ 3 (2 por R$ 5).';
+      else if (/\b(taxa|frete)\b|entrega.*(quanto|valor|custa)|quanto.*entrega/.test(nt)) faq = 'A entrega é de *R$ 2 a R$ 5*, conforme o endereço. A cozinha confirma o valor.';
+      else if (/horario|que horas|ate que horas|abre|fecha|funciona|aberto/.test(nt)) faq = 'Atendemos de *segunda a sexta, das 10h30 às 14h30*.';
+      else if (/endereco|onde (fica|voces|e)|localiza/.test(nt)) faq = 'Estamos na *Rua Verso, 29 B, Vila dos Andrades*.';
+      if (faq) return { replies: [faq + again] };
+    }
+    if (p.unassigned && !Object.keys(p.items).length && !p.drinks.__any && !Object.keys(p.drinks).length && !/marmit|prato|comida|refei|almo|quentinha|hoje|cardapio/.test(nt)) {
+      return { replies: [L(s, 'Esse prato não temos hoje 😅 Olha o que tem:\n', 'Ese plato no lo tenemos hoy 😅 Mira lo que hay:\n') + menuText(m, s)] };
+    }
     if (s.step === 'idle' && (p.greeting || p.menu) && !p.hasOrderData) return { replies: [L(s, 'Oi! Aqui é o *SÓ 10* 🍱\n', '¡Hola! Aquí es *SÓ 10* 🍱\n') + menuText(m, s) + '\n\n' + HOWTO(s)] };
 
     if (s.step === 'confirming' && p.yes) {
@@ -141,6 +153,7 @@ function makeBot(deps) {
 
     merge(s, p, text);
     const understood = p.hasOrderData || p.delivery !== null || p.address || p.pay || p.change !== undefined || p.name || (s.step !== 'idle');
+    if (!understood && /\b(quero|queria|queremos|vou querer|me ve|manda|tem)\b/.test(nt)) return { replies: [L(s, 'Esse prato não temos hoje 😅 Olha o que tem:\n', 'Ese plato no lo tenemos hoy 😅 Mira lo que hay:\n') + menuText(m, s)] };
     if (!understood) {
       s.fails++;
       if (s.fails >= 2) return hand('Bot não entendeu a mensagem');

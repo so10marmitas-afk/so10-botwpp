@@ -8,7 +8,7 @@ const SKIP = new Set(['jugo', 'jugos', 'almuerzo', 'almuerzos', 'platos', 'plato
 const STOP = new Set(['com', 'ao', 'de', 'da', 'do', 'e', 'a', 'o']);
 // apelidos uteis por prato (slug -> palavras)
 const ALIAS = {
-  'feijao-preto-bisteca': ['bisteca', 'feijao', 'feijoada', 'bistec', 'frijol', 'frijoles'],
+  'feijao-preto-bisteca': ['bisteca', 'feijao', 'bistec', 'frijol', 'frijoles'],
   'frango-ao-molho': ['molho', 'pollo', 'salsa'],
   'carne-moida-batata': ['moida', 'carne', 'batata', 'molida', 'papa'],
   'frango-assado': ['pollo', 'horno'],
