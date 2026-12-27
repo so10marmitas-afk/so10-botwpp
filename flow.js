@@ -14,15 +14,15 @@ function makeBot(deps) {
     const s = S.get(phone), now = deps.now();
     if (s.at && now - s.at > 3 * 3600e3) { s.d = fresh(); s.step = 'idle'; s.pending = null; s.amb = []; s.fails = 0; s.pixProof = null; s.ck = null; s.known = null; } // conversa antiga nao mistura com pedido novo
     s.at = now; s.nudged = s.warned = false; return s; };
-  const reset = (s) => { s.d = fresh(); s.step = 'idle'; s.pending = null; s.amb = []; s.fails = 0; s.ck = null; s.known = null; s.addrTry = false; s.edit = null; s.dupP = null; s.swapWait = null; };
-  const JOIN = () => (deps.joinMinutes || 15) * 60e3;
+  const reset = (s) => { s.d = fresh(); s.step = 'idle'; s.pending = null; s.amb = []; s.fails = 0; s.ck = null; s.known = null; s.addrTry = false; s.edit = null; s.dupP = null; s.swapWait = null; s.opt = null; };
+  // a SAIDA e o que manda: ate sair, junta e muda. Se ninguem marcar a saida, depois de 45 min ja conta como outro pedido
+  const JOIN = (deps.joinMinutes || 45) * 60e3;
   const has = (s) => Object.keys(s.d.items).length + Object.keys(s.d.drinks).length > 0;
   const latest = async (phone) => { try { const o = await deps.lastOrder(phone); return o && o.created_at ? o : null; } catch (e) { return null; } };
   const live = (o) => !!o && ['novo', 'preparando'].includes(o.status);
   // pedido que este cliente fez ha pouco (90 min) e ainda esta na cozinha
   const recent = async (phone) => { const o = await latest(phone); return live(o) && deps.now() - new Date(o.created_at) < 90 * 60e3 ? o : null; };
-  // na sequencia: junta. Passou o tempo ou ja saiu da cozinha: e outro pedido
-  const joinable = (o) => live(o) && deps.now() - new Date(o.created_at) <= 40 * 60e3 && deps.now() - Math.max(+new Date(o.created_at), o.amended_at ? +new Date(o.amended_at) : 0) <= JOIN();
+  const joinable = (o) => live(o) && deps.now() - new Date(o.created_at) < JOIN;
   const clean = (d) => { const x = {}; Object.entries(d).forEach(([k, v]) => { if (k !== '__any') x[k] = v; }); return x; };
   const cartOf = (m, o) => { const c = { items: {}, drinks: {} }; for (const i of o.order_items || []) { const d = m.dishes.find((x) => x.name === i.name), k = m.drinks.find((x) => x.name === i.name); if (d) c.items[d.slug] = (c.items[d.slug] || 0) + i.qty; else if (k) c.drinks[k.slug] = (c.drinks[k.slug] || 0) + i.qty; else return null; } return c; };
   // comeca a mexer num pedido que ja esta na cozinha: o rascunho parte do pedido como ele esta
@@ -60,45 +60,52 @@ function makeBot(deps) {
     return L(s, '*Cardápio de hoje* (marmita R$ 10):\n', '*Menú de hoy* (almuerzo R$ 10):\n') + m.dishes.map((d) => `• ${nm(d)}${m.sold[d.slug] ? L(s, ' (esgotado)', ' (agotado)') : ''}`).join('\n') +
       L(s, '\n• Suco natural de goiaba ou manga: R$ 3 (2 por R$ 5)', '\n• Jugo natural de guayaba o mango: R$ 3 (2 por R$ 5)');
   }
-  const HOWTO = (s) => L(s, 'Pode me mandar o pedido do seu jeito, por exemplo:\n_"2 frango assado e 1 suco de manga, entrega na Rua das Flores 120, pix"_', 'Puedes enviarme tu pedido como quieras, por ejemplo:\n_"2 pollo al horno y 1 jugo de mango, a domicilio en Rua das Flores 120, pix"_');
+  const HOWTO = (s) => L(s, 'Escreva o que você quer, com a quantidade. Exemplo:\n_2 frango e 1 suco de manga_', 'Escribe lo que quieres, con la cantidad. Ejemplo:\n_2 pollo y 1 jugo de mango_');
+  const PERSON = (s) => L(s, '*0* - Falar com uma pessoa', '*0* - Hablar con una persona');
+  const ALTER = (s) => { s.opt = null; s.pending = 'alter'; s.step = 'collecting'; return L(s, 'O que você quer mudar? Escreva do seu jeito. Exemplos:\n_troca o frango por omelete_\n_mais 1 suco de goiaba_\n_tira o suco_', '¿Qué quieres cambiar? Escríbelo a tu manera. Ejemplos:\n_cambia el pollo por tortilla_\n_quita el jugo_'); };
+  const list = (s, arr) => { s.opt = {}; return arr.map(([v, t], i) => { s.opt[i + 1] = v; return `*${i + 1}* - ${t}`; }).join('\n'); };
+
+  const hello = (m, s) => L(s, 'Oi! Eu sou o *robô do SÓ 10* 🤖🍱\n\n', '¡Hola! Soy el *robot de SÓ 10* 🤖🍱\n\n') + menuText(m, s) + (m.open ? '\n\n' + HOWTO(s) + L(s, '\n\nOu digite:\n', '\n\nO marca:\n') + list(s, [['__pedir', L(s, 'Fazer um pedido', 'Hacer un pedido')]]) + '\n' + PERSON(s) : '');
 
   function ask(m, s) {
     const d = s.d;
-    if (s.swapWait) { s.pending = 'swap'; const nm = (m.dishes.find((x) => x.slug === s.swapWait.id) || m.drinks.find((x) => x.slug === s.swapWait.id)).name; return s.swapWait.kind === 'drink' ? L(s, 'Trocar por qual sabor: *goiaba* ou *manga*?', '¿Cambiar por qué sabor: *guayaba* o *mango*?') : L(s, `Trocar o *${nm}* por qual prato?\n`, `¿Cambiar *${nm}* por cuál plato?\n`) + menuText(m, s); }
-    if (d.which) { s.pending = 'which2'; const ks = Object.keys(d.which.kind === 'dish' ? d.items : d.drinks).filter((k) => k !== '__any' && k !== d.which.id), nm = (k) => (m.dishes.find((x) => x.slug === k) || m.drinks.find((x) => x.slug === k)).name; return L(s, `Trocar qual deles por *${nm(d.which.id)}*: ${ks.map((k) => '*' + nm(k) + '*').join(' ou ')}?`, `¿Cuál cambio por *${nm(d.which.id)}*: ${ks.map((k) => '*' + nm(k) + '*').join(' o ')}?`); }
-    if (d.drinks.__any) { s.pending = 'flavor'; return L(s, `Qual sabor de suco: *goiaba* ou *manga*? (${d.drinks.__any}x)`, `¿Qué sabor de jugo: *guayaba* o *mango*? (${d.drinks.__any}x)`); }
-    if (d.unassigned && !Object.keys(d.items).length) { s.pending = 'which'; return L(s, `Quais pratos você quer nas ${d.unassigned} marmitas?\n`, `¿Qué platos quieres para los ${d.unassigned} almuerzos?\n`) + menuText(m, s); }
+    s.opt = null; const nm = (k) => { const x = m.dishes.find((y) => y.slug === k) || m.drinks.find((y) => y.slug === k); return s.lang === 'es' ? ESN[k] || x.name : x.name; }, byName = (k) => (m.dishes.find((y) => y.slug === k) || m.drinks.find((y) => y.slug === k)).name;
+    const dishes = (not) => m.dishes.filter((x) => !m.sold[x.slug] && x.slug !== not).map((x) => [x.name, nm(x.slug)]);
+    if (s.swapWait) { s.pending = 'swap'; return L(s, `Trocar *${nm(s.swapWait.id)}* por qual?\n`, `¿Cambiar *${nm(s.swapWait.id)}* por cuál?\n`) + list(s, s.swapWait.kind === 'drink' ? m.drinks.filter((x) => x.slug !== s.swapWait.id).map((x) => [x.name, nm(x.slug)]) : dishes(s.swapWait.id)); }
+    if (d.which) { s.pending = 'which2'; const ks = Object.keys(d.which.kind === 'dish' ? d.items : d.drinks).filter((k) => k !== '__any' && k !== d.which.id); return L(s, `Qual deles você quer trocar por *${nm(d.which.id)}*?\n`, `¿Cuál cambio por *${nm(d.which.id)}*?\n`) + list(s, ks.map((k) => [byName(k), nm(k)])); }
+    if (d.drinks.__any) { s.pending = 'flavor'; return L(s, d.drinks.__any > 1 ? `Qual o sabor dos ${d.drinks.__any} sucos?\n` : 'Qual o sabor do suco?\n', '¿Qué sabor de jugo?\n') + list(s, m.drinks.map((x) => [x.slug, x.slug === 'goiaba' ? L(s, 'Goiaba', 'Guayaba') : x.slug === 'manga' ? L(s, 'Manga', 'Mango') : x.name]).concat(d.drinks.__any === 2 ? [['goiaba e manga', L(s, 'Um de cada', 'Uno de cada')]] : [])); }
+    if (d.unassigned && !Object.keys(d.items).length) { s.pending = 'which'; return L(s, `Quais pratos você quer nas ${d.unassigned} marmitas? Escreva a quantidade de cada um.\n`, `¿Qué platos quieres para los ${d.unassigned} almuerzos? Escribe la cantidad de cada uno.\n`) + menuText(m, s); }
     while (s.amb.length) {
       const a = s.amb[0]; const opts = a.options.map((slug) => m.dishes.find((x) => x.slug === slug)).filter(Boolean);
-      if (opts.length) { s.pending = 'amb'; return L(s, `"${a.word}" pode ser: ${opts.map((o) => '*' + o.name + '*').join(' ou ')}. Qual deles?`, `"${a.word}" puede ser: ${opts.map((o) => '*' + (ESN[o.slug] || o.name) + '*').join(' o ')}. ¿Cuál de ellos?`); }
+      if (opts.length) { s.pending = 'amb'; return L(s, `Qual "${a.word}" você quer?\n`, `¿Cuál "${a.word}" quieres?\n`) + list(s, opts.map((o) => [(a.qty > 1 ? a.qty + ' ' : '') + o.name, nm(o.slug)])); }
       s.amb.shift();
     }
     if (!Object.keys(d.items).length && !Object.keys(d.drinks).length) { s.pending = null; return HOWTO(s); }
     const cnt = Object.values(d.items).reduce((a, b) => a + b, 0);
-    if (d.said > cnt) { s.pending = 'rest'; return L(s, `Você falou ${d.said} marmitas, mas só anotei ${cnt}: ${summary(m, { items: d.items, drinks: {} }, s).lines.join(', ')}. O que vai nas outras? Se for só isso, responda *só isso*.`, `Dijiste ${d.said} almuerzos, pero anoté ${cnt}: ${summary(m, { items: d.items, drinks: {} }, s).lines.join(', ')}. ¿Qué va en los otros? Si es solo eso, responde *solo eso*.`); }
-    if (d.delivery === null) { s.pending = 'delivery'; return L(s, 'É para *entrega* ou você vai *retirar* aqui?', '¿Es para *entrega a domicilio* o vas a *recoger* aquí?'); }
-    if (d.delivery && !d.address) { s.pending = 'address'; return L(s, 'Qual o endereço? (rua, número e bairro)', '¿Cuál es la dirección? (calle, número y barrio)'); }
+    if (d.said > cnt) { s.pending = 'rest'; const l = summary(m, { items: d.items, drinks: {} }, s).lines.join(', '); return L(s, `Você falou ${d.said} marmitas, mas só anotei ${cnt}: ${l}.\nEscreva o que vai nas outras, ou digite:\n`, `Dijiste ${d.said} almuerzos, pero anoté ${cnt}: ${l}.\nEscribe qué va en los otros, o marca:\n`) + list(s, [['so isso', L(s, 'É só isso mesmo', 'Es solo eso')]]); }
+    if (d.delivery === null) { s.pending = 'delivery'; return L(s, 'Como você quer receber?\n', '¿Cómo lo quieres recibir?\n') + list(s, [['entrega', L(s, 'Entrega', 'Entrega a domicilio')], ['retirar', L(s, 'Vou retirar no balcão', 'Voy a recoger en el mostrador')]]); }
+    if (d.delivery && !d.address) { s.pending = 'address'; return L(s, 'Escreva o endereço: *rua, número e bairro*.', 'Escribe la dirección: *calle, número y barrio*.'); }
     if (!d.pay && s.pixProof && deps.now() - s.pixProof < 3 * 3600e3) d.pay = 'pix';
-    if (!d.pay) { s.pending = 'pay'; return L(s, 'Vai pagar no *Pix* ou em *dinheiro*?', '¿Vas a pagar con *Pix* o en *efectivo*?'); }
-    if (d.pay === 'dinheiro' && d.change === undefined) { s.pending = 'change'; return L(s, 'Precisa de troco? Diga *sem troco* ou para quanto (ex: _troco para 50_).', '¿Necesitas cambio? Di *sin cambio* o para cuánto (ej: _cambio para 50_).'); }
+    if (!d.pay) { s.pending = 'pay'; return L(s, 'Como você vai pagar?\n', '¿Cómo vas a pagar?\n') + list(s, [['pix', 'Pix'], ['dinheiro', L(s, 'Dinheiro', 'Efectivo')]]); }
+    if (d.pay === 'dinheiro' && d.change === undefined) { s.pending = 'change'; return L(s, 'Precisa de troco? Escreva o valor da nota (exemplo: _50_), ou digite:\n', '¿Necesitas cambio? Escribe el valor del billete (ejemplo: _50_), o marca:\n') + list(s, [['sem troco', L(s, 'Não preciso de troco', 'No necesito cambio')]]); }
     const { lines, sub } = summary(m, d, s), tot = sub + (s.edit && s.edit.delivery && d.delivery && s.edit.address === d.address ? s.edit.fee : 0);
-    if (d.pay === 'dinheiro' && d.change > 0 && d.change < tot) { const c = d.change; d.change = undefined; s.pending = 'change'; return L(s, `Dá *${brl(tot)}* e você falou troco para ${brl(c)}. Vai pagar com quanto? Se tiver certinho, diga *sem troco*.`, `Son *${brl(tot)}* y dijiste cambio para ${brl(c)}. ¿Con cuánto vas a pagar? Si es exacto, di *sin cambio*.`); }
+    if (d.pay === 'dinheiro' && d.change > 0 && d.change < tot) { const c = d.change; d.change = undefined; s.pending = 'change'; return L(s, `O pedido dá *${brl(tot)}*, e o troco que você pediu é para ${brl(c)}.\nEscreva o valor da nota que vai usar, ou digite:\n`, `El pedido es *${brl(tot)}*, y pediste cambio para ${brl(c)}.\nEscribe el valor del billete, o marca:\n`) + list(s, [['sem troco', L(s, 'Não preciso de troco', 'No necesito cambio')]]); }
     s.pending = 'confirm'; s.step = 'confirming';
     if (s.edit) {
       const x = diff(m, s), w = (a) => a.join(', ');
       return L(s, `*Mudança no pedido #${s.edit.number}:*\n`, `*Cambio en el pedido #${s.edit.number}:*\n`) + [x.add.length && '➕ ' + w(x.add), x.rem.length && '➖ ' + w(x.rem), x.where && (d.delivery ? '📍 ' + d.address : L(s, '🏠 Retirada no balcão', '🏠 Recoger en el mostrador')), x.pay && '💰 ' + (d.pay === 'pix' ? 'Pix' : L(s, 'Dinheiro', 'Efectivo')), d.obs && '📝 ' + d.obs].filter(Boolean).join('\n') +
         L(s, '\n\n*Fica assim:*\n', '\n\n*Queda así:*\n') + lines.map((l) => '• ' + l).join('\n') + `\nTotal: *${brl(tot)}*` + (d.delivery && (x.where || !s.edit.fee) ? L(s, ' + entrega', ' + entrega') : '') + (s.edit.paid && tot > s.edit.total ? L(s, ` (falta pagar ${brl(tot - s.edit.total)})`, ` (falta pagar ${brl(tot - s.edit.total)})`) : '') +
-        L(s, '\n\nPosso avisar a cozinha? Responda só *SIM*, ou *NÃO* para deixar como estava.', '\n\n¿Aviso a la cocina? Responde solo *SÍ*, o *NO* para dejarlo como estaba.');
+        L(s, '\n\n*Está certo?*\n', '\n\n*¿Está bien?*\n') + list(s, [['sim', L(s, 'Sim, pode mudar', 'Sí, cambiar')], ['nao', L(s, 'Não, deixa como estava', 'No, dejarlo como estaba')]]);
     }
     return L(s, '*Confere seu pedido:*\n', '*Revisa tu pedido:*\n') + lines.map((l) => '• ' + l).join('\n') + (d.obs ? '\n📝 ' + d.obs : '') + L(s, `\n\nMarmitas e sucos: ${brl(sub)}\n`, `\n\nAlmuerzos y jugos: ${brl(sub)}\n`) +
       (d.delivery ? L(s, `Entrega: R$ 2 a R$ 5 (a cozinha confirma pelo endereço)\n📍 ${d.address}\n`, `Entrega: R$ 2 a R$ 5 (la cocina lo confirma según la dirección)\n📍 ${d.address}\n`) : L(s, 'Retirada no balcão (sem taxa)\n', 'Recoger en el mostrador (sin costo)\n')) +
       (d.pay === 'pix' ? L(s, 'Pagamento: Pix\n', 'Pago: Pix\n') : L(s, 'Pagamento: dinheiro' + (d.change ? ` (troco para ${brl(d.change)})` : ' (sem troco)') + '\n', 'Pago: efectivo' + (d.change ? ` (cambio para ${brl(d.change)})` : ' (sin cambio)') + '\n')) +
-      L(s, '\n*Ainda não foi para a cozinha.* Está tudo certo? Responda só *SIM* e eu mando. Faltou algo ou quer mudar? É só escrever.', '\n*Todavía no fue a la cocina.* ¿Está todo bien? Responde solo *SÍ* y lo envío. ¿Falta algo o quieres cambiar? Escríbelo.');
+      L(s, '\n*O pedido está correto?*\n', '\n*¿El pedido está correcto?*\n') + list(s, [['sim', L(s, 'Sim, mandar para a cozinha', 'Sí, enviar a la cocina')], ['__alterar', L(s, 'Não, quero mudar', 'No, quiero cambiar')]]);
   }
 
   const askDup = (s, o) => {
     s.pending = 'addnew'; const min = Math.max(1, Math.round((deps.now() - new Date(o.created_at)) / 60e3));
-    return L(s, `Você já fez um pedido igual a esse há ${min} min: o *#${o.number}*, que já está na cozinha. Mandou repetido ou quer *mais um igual*? Responda *MAIS UM* ou *NÃO*.`, `Ya hiciste un pedido igual hace ${min} min: el *#${o.number}*, que ya está en la cocina. ¿Fue repetido o quieres *otro igual*? Responde *OTRO* o *NO*.`);
+    return L(s, `Você já fez um pedido igual há ${min} min, o *#${o.number}*.\n`, `Ya hiciste un pedido igual hace ${min} min, el *#${o.number}*.\n`) + list(s, [['nao', L(s, 'Foi repetido, deixa só um', 'Fue repetido, deja solo uno')], ['mais um', L(s, 'Quero mais um igual', 'Quiero otro igual')]]);
   };
 
   function merge(s, p, text) {
@@ -140,14 +147,33 @@ function makeBot(deps) {
     return null;
   }
 
-  async function onMessage({ phone, name, text = '', kind = 'text', fromMe = false }) {
+  // o numero so vale para a pergunta que acabou de ser mostrada
+  async function onMessage(b) {
+    const res = await answer(b), s = S.get(b.phone), last = res && res.replies && res.replies[res.replies.length - 1];
+    if (s && last && !/\*1\* - /.test(last)) s.opt = null;
+    return res;
+  }
+  async function answer({ phone, name, text = '', kind = 'text', fromMe = false }) {
     const s = st(phone), now = deps.now();
     if (fromMe) { if (!deps.observe) { s.mutedUntil = now + HUMAN_MUTE_MS; reset(s); } return { replies: [] }; } // a equipe assumiu: o pedido pela metade fica com ela
     if (now < s.mutedUntil) return { replies: [] };
+    // menu: "1", "1)", "1 - sim", 1️⃣ valem a opcao da ultima pergunta; 0 chama uma pessoa
+    let digit = null;
+    if (kind === 'text') {
+      const ls = text.replace(/[\uFE0F\u20E3]/g, '').split('\n').map((x) => x.trim()).filter(Boolean), g = ls[0] && /^(?:op[cç][aã]o |n[uú]mero )?(\d)(?:\s*[-.):]*\s*(?:sim|n[aã]o|pix|dinheiro|entrega|retirar|goiaba|manga|s[ií])?)?$/i.exec(ls[0]);
+      if (g) {
+        digit = +g[1]; const rest = ls.slice(1).filter((x) => x !== ls[0]).join('\n');
+        if (s.opt && s.opt[digit]) { text = s.opt[digit] + (rest ? '\n' + rest : ''); digit = rest ? null : digit; }
+        else if (digit === 0 && s.pending === 'change') text = 'sem troco';
+        else if (digit === 0) text = 'atendente';
+        else if (!rest && s.opt && s.pending !== 'change') digit = -1;
+      }
+      s.audio = 0;
+    }
     const hand = async (reason, msg) => {
       await deps.handoff({ phone, name, reason, text });
       if (!deps.observe) s.mutedUntil = now + HUMAN_MUTE_MS; reset(s);
-      return { replies: [msg || L(s, 'Já chamei alguém da equipe para te atender. Aguarde um instante, por favor! 🙏', 'Ya llamé a alguien del equipo para atenderte. Espera un momento, por favor. 🙏')], handoff: reason };
+      return { replies: [msg || L(s, 'Certo! Chamei uma pessoa da equipe. Ela vai te responder por aqui. 🙏', '¡Listo! Llamé a una persona del equipo. Te responde por aquí. 🙏')], handoff: reason };
     };
     if (kind === 'image' || kind === 'document') {
       const o = has(s) ? null : await recent(phone); if (!o) s.pixProof = now;
@@ -158,8 +184,18 @@ function makeBot(deps) {
     }
     if (kind === 'figurinha') return { replies: [] };
     if (kind === 'localizacao') return { replies: [L(s, 'Recebi a localização 📍 Me escreve também a *rua, número e bairro*, para sair certinho na comanda.', 'Recibí la ubicación 📍 Escríbeme también la *calle, número y barrio*, para que salga bien.')] };
-    if (kind !== 'text') return hand('Mensagem de ' + (kind === 'audio' ? 'áudio' : kind), kind === 'audio' ? L(s, 'Recebi seu áudio! Vou chamar alguém da equipe para te responder. Se preferir, pode escrever o pedido aqui. 🙏', '¡Recibí tu audio! Voy a llamar a alguien del equipo para responderte. Si prefieres, puedes escribir tu pedido aquí. 🙏') : null);
+    if (kind !== 'text') { // audio e video: primeiro pede para escrever; se insistir, chama uma pessoa
+      s.audio = (s.audio || 0) + 1; const what = kind === 'audio' ? 'áudio' : kind;
+      if (s.audio >= 2) return hand('Mensagem de ' + what, L(s, 'Tudo bem! Chamei uma pessoa da equipe para te ouvir. Ela responde por aqui. 🙏', '¡Está bien! Llamé a una persona del equipo para escucharte. Responde por aquí. 🙏'));
+      const mm = await deps.menu(), on = s.step !== 'idle' && mm.open;
+      return { replies: [L(s, `🤖 Eu sou um robô e não consigo entender ${what}. Pode escrever, por favor?\n\n`, '🤖 Soy un robot y no puedo escuchar audios. ¿Puedes escribirlo, por favor?\n\n') + (on ? ask(mm, s) : HOWTO(s)) + '\n\n' + PERSON(s)] };
+    }
     const m = await deps.menu();
+    if (digit === -1 && m.open) return { replies: [L(s, 'Digite só um destes números:\n\n', 'Marca solo uno de estos números:\n\n') + (s.pending === 'addnew' ? askDup(s, s.known) : s.step === 'idle' ? hello(m, s) : ask(m, s))] };
+    if (digit > 0 && !s.opt && m.open && s.pending === 'confirm') return { replies: [ask(m, s)] };
+    if (text.startsWith('__pedir')) { s.opt = null; return { replies: [m.open ? HOWTO(s) : menuText(m, s)] }; }
+    if (text === '__alterar') return { replies: [ALTER(s)] };
+    if (text.startsWith('__alterar')) text = text.slice(10);
     const p = parse(text, { dishes: m.dishes, drinks: m.drinks });
     const nt = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (/\b(paguei|ja paguei|pagamento feito|fiz o pix|pix feito|enviei o pix|mandei o pix|comprovante|ya pague|pague|hice el pix|ya hice el pago|transferi)\b/.test(nt)) {
@@ -182,7 +218,7 @@ function makeBot(deps) {
     if (p.card && !p.hasOrderData && s.step === 'idle') return { replies: [L(s, 'Aqui a gente só aceita *Pix* ou *dinheiro*, tudo bem?', 'Aquí solo aceptamos *Pix* o *efectivo*, ¿está bien?')] };
     if (p.status && !p.hasOrderData) {
       const o = await deps.lastOrder(phone);
-      if (o) { const T = s.lang === 'es' ? { novo: 'recibido, va a entrar a la cocina', preparando: 'en preparación', pronto: 'listo' + (o.is_delivery ? ', ya sale a entrega' : ', puedes recogerlo'), em_entrega: 'en camino', entregue: 'entregado', cancelado: 'cancelado' } : { novo: 'recebido, vai entrar na cozinha', preparando: 'sendo preparado', pronto: 'pronto' + (o.is_delivery ? ', já já sai para entrega' : ', pode retirar'), em_entrega: 'a caminho', entregue: 'entregue', cancelado: 'cancelado' }; return { replies: [L(s, `Seu pedido *#${o.number}* está ${T[o.status] || o.status}.`, `Tu pedido *#${o.number}* está ${T[o.status] || o.status}.`) + (o.pay_method === 'pix' && !o.paid ? L(s, '\nAinda não identificamos o Pix.', '\nTodavía no identificamos el Pix.') : '')] }; }
+      if (o) { const T = s.lang === 'es' ? { novo: 'en la cocina', preparando: 'en la cocina', pronto: 'listo' + (o.is_delivery ? ', ya sale a entrega' : ', puedes recogerlo'), em_entrega: 'en camino', entregue: 'entregado', cancelado: 'cancelado' } : { novo: 'na cozinha', preparando: 'na cozinha', pronto: 'pronto' + (o.is_delivery ? ', já já sai para entrega' : ', pode retirar'), em_entrega: 'a caminho', entregue: 'entregue', cancelado: 'cancelado' }; return { replies: [L(s, `Seu pedido *#${o.number}* está ${T[o.status] || o.status}.`, `Tu pedido *#${o.number}* está ${T[o.status] || o.status}.`) + (o.pay_method === 'pix' && !o.paid ? L(s, '\nAinda não identificamos o Pix.', '\nTodavía no identificamos el Pix.') : '')] }; }
     }
     const active = s.step !== 'idle';
     p.newAddr = !p.address && /\b(muda|mudar|troca|trocar|errei|errado|corrig\w*|altera|alterar|outro)\b.*\b(endereco|entrega)\b|\bendereco (errado|novo)\b/.test(nt);
@@ -209,7 +245,7 @@ function makeBot(deps) {
     if (s.step === 'idle' && !entered && (p.hasOrderData || moves || p.cancel || p.yes || p.no || p.thanks)) {
       const o = await latest(phone), near = o && now - new Date(o.created_at) < 90 * 60e3 && !['entregue', 'cancelado'].includes(o.status);
       if (!p.hasOrderData && !moves && (p.thanks || (near && (p.yes || p.no)))) { if (!(near && p.cancel)) return { replies: p.thanks ? [L(s, 'Por nada! 😉', '¡De nada! 😉')] : [] }; }
-      const team = (why) => hand(why + ' o pedido #' + o.number + ': ' + text.slice(0, 120), ['pronto', 'em_entrega'].includes(o.status) ? L(s, `O pedido *#${o.number}* já ficou pronto. Vou avisar a equipe agora para ver o que dá para fazer. 🙏`, `El pedido *#${o.number}* ya está listo. Aviso al equipo para ver qué se puede hacer. 🙏`) : L(s, `O pedido *#${o.number}* já está na cozinha. Vou avisar a equipe agora e já te respondem por aqui. 🙏`, `El pedido *#${o.number}* ya está en la cocina. Aviso al equipo ahora y te responden por aquí. 🙏`));
+      const team = (why) => hand(why + ' o pedido #' + o.number + ': ' + text.slice(0, 120), o.status === 'em_entrega' ? L(s, `O pedido *#${o.number}* já saiu. Vou avisar a equipe agora para ver o que dá para fazer. 🙏`, `El pedido *#${o.number}* ya salió. Aviso al equipo para ver qué se puede hacer. 🙏`) : L(s, `O pedido *#${o.number}* já está na cozinha. Vou avisar a equipe agora e já te respondem por aqui. 🙏`, `El pedido *#${o.number}* ya está en la cocina. Aviso al equipo ahora y te responden por aquí. 🙏`));
       if (near && p.cancel) return team('QUER CANCELAR');
       const flat = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
       const elsewhere = p.hasOrderData && p.address && o && o.is_delivery && !flat(o.address).includes(flat(p.address)) && !flat(p.address).includes(flat(o.address));
@@ -223,7 +259,7 @@ function makeBot(deps) {
       else if (o && p.hasOrderData && m.open) { // outro pedido; ja traz a entrega do anterior para o cliente nao repetir
         s.okDup = o.number;
         if (!asNew && o.is_delivery && o.address && p.delivery !== false && !p.address) { s.d.delivery = true; s.d.address = o.address; }
-        if (near && !asNew) pre += live(o) ? L(s, `Já passou um tempo do pedido *#${o.number}*, então este vai como *pedido novo*.\n\n`, `Ya pasó un tiempo del pedido *#${o.number}*, así que este va como *pedido nuevo*.\n\n`) : L(s, `O pedido *#${o.number}* já ficou pronto, então este vai como *pedido novo*.\n\n`, `El pedido *#${o.number}* ya está listo, así que este va como *pedido nuevo*.\n\n`);
+        if (near && !asNew) pre += live(o) ? L(s, `Já passou um tempo do pedido *#${o.number}*, então este vai como *pedido novo*.\n\n`, `Ya pasó un tiempo del pedido *#${o.number}*, así que este va como *pedido nuevo*.\n\n`) : L(s, `O pedido *#${o.number}* já saiu, então este vai como *pedido novo*.\n\n`, `El pedido *#${o.number}* ya salió, así que este va como *pedido nuevo*.\n\n`);
       }
     }
     if (!m.open) { // fechado: avisa uma vez a cada 6 horas, para nao ficar repetindo
@@ -242,10 +278,10 @@ function makeBot(deps) {
     if (p.unassigned && !Object.keys(p.items).length && !p.drinks.__any && !Object.keys(p.drinks).length && !/marmit|prato|comida|refei|almo|quentinha|hoje|cardapio/.test(nt)) {
       return { replies: [L(s, 'Esse prato não temos hoje 😅 Olha o que tem:\n', 'Ese plato no lo tenemos hoy 😅 Mira lo que hay:\n') + menuText(m, s)] };
     }
-    if (s.step === 'idle' && (p.greeting || p.menu) && !p.hasOrderData) return { replies: [L(s, 'Oi! Aqui é o *SÓ 10* 🍱\n', '¡Hola! Aquí es *SÓ 10* 🍱\n') + menuText(m, s) + '\n\n' + HOWTO(s)] };
+    if (s.step === 'idle' && (p.greeting || p.menu || digit !== null) && !p.hasOrderData) return { replies: [hello(m, s)] };
 
     if (s.edit && !entered && p.no && !p.hasOrderData && !moves) { const n = s.edit.number; reset(s); return { replies: [L(s, `Beleza! O pedido *#${n}* fica como estava. 👍`, `¡Listo! El pedido *#${n}* queda como estaba. 👍`)] }; }
-    if (s.step === 'confirming' && p.no && !p.hasOrderData && !p.edits && !p.address && !p.pay && p.delivery === null && p.change === undefined && !p.obs && nt.replace(/[^a-z ]/g, '').trim().split(' ').length <= 4) return { replies: [L(s, 'Sem problema, ainda não mandei. O que você quer mudar?', 'Sin problema, todavía no lo envié. ¿Qué quieres cambiar?')] };
+    if (s.step === 'confirming' && p.no && !p.hasOrderData && !p.edits && !p.address && !p.pay && p.delivery === null && p.change === undefined && !p.obs && nt.replace(/[^a-z ]/g, '').trim().split(' ').length <= 4) return { replies: [ALTER(s)] };
     if (s.step === 'confirming' && s.pending === 'confirm' && p.yes) {
       const v = validate(m, s.d, s.edit);
       if (v && v.big) return hand('Pedido grande (15+ marmitas)', L(s, 'Pedido grande! Vou chamar alguém da equipe para combinar prazo e entrega. 🙏', '¡Pedido grande! Voy a llamar a alguien del equipo para acordar plazo y entrega. 🙏'));
@@ -255,7 +291,6 @@ function makeBot(deps) {
         if (!x.text) { reset(s); return { replies: [L(s, `O pedido *#${e.number}* já está assim. 👍`, `El pedido *#${e.number}* ya está así. 👍`)] }; }
         const ask1 = () => hand(`Quer MUDAR o pedido #${e.number}: ${x.text}`, L(s, `Vou pedir para a equipe fazer essa mudança no *#${e.number}* e já te confirmam por aqui. 🙏`, `Pido al equipo que haga ese cambio en el *#${e.number}* y te confirman por aquí. 🙏`));
         if (!o || o.number !== e.number || !deps.amendOrder) return ask1();
-        if (o.status === 'preparando' && (x.less || d.obs)) return ask1(); // ja esta na panela: quem decide e a cozinha
         const items = [...Object.entries(d.items).map(([id, qty]) => ({ kind: 'dish', id, qty })), ...Object.entries(clean(d.drinks)).map(([id, qty]) => ({ kind: 'drink', id, qty }))];
         try {
           s.ck = s.ck || `wa-${phone}-${now}`;
@@ -266,7 +301,7 @@ function makeBot(deps) {
           if (/order_locked/.test(er && er.message) && x.add.length && !x.rem.length && !x.where && !x.pay && !d.obs) { // ficou pronto enquanto conversava: o que faltava vira outro pedido
             const more = { items: {}, drinks: {} }; Object.entries(d.items).forEach(([k, q]) => { const n = q - (e.items[k] || 0); if (n > 0) more.items[k] = n; }); Object.entries(clean(d.drinks)).forEach(([k, q]) => { const n = q - (e.drinks[k] || 0); if (n > 0) more.drinks[k] = n; });
             reset(s); s.d.items = more.items; s.d.drinks = more.drinks; s.d.delivery = d.delivery; s.d.address = d.address; s.d.pay = d.pay; s.okDup = e.number; s.step = 'collecting';
-            return { replies: [L(s, `O pedido *#${e.number}* acabou de ficar pronto, então isso vai como *pedido novo*.\n\n`, `El pedido *#${e.number}* acaba de quedar listo, así que esto va como *pedido nuevo*.\n\n`) + ask(m, s)] };
+            return { replies: [L(s, `Não dá mais para mexer no pedido *#${e.number}*, então isso vai como *pedido novo*.\n\n`, `Ya no se puede cambiar el pedido *#${e.number}*, así que esto va como *pedido nuevo*.\n\n`) + ask(m, s)] };
           }
           return ask1();
         }
@@ -298,8 +333,8 @@ function makeBot(deps) {
     if (!understood) {
       if (/\?\s*$/.test(text)) { await deps.handoff({ phone, name, reason: 'Pergunta do cliente: ' + text.slice(0, 120), text }); return { replies: [L(s, 'Boa pergunta! Vou confirmar com a equipe e já te respondem. Enquanto isso, pode ir mandando o pedido. 😉', '¡Buena pregunta! Confirmo con el equipo y te responden. Mientras tanto, puedes enviar tu pedido. 😉')], handoff: 'pergunta' }; }
       s.fails++;
-      if (s.fails >= 2) return hand('Bot não entendeu a mensagem');
-      return { replies: [L(s, 'Não entendi 😅 ', 'No entendí 😅 ') + HOWTO(s) + L(s, '\nOu digite *atendente* para falar com uma pessoa.', '\nO escribe *asesor* para hablar con una persona.')] };
+      if (s.fails >= 3) return hand('Bot não entendeu a mensagem');
+      return { replies: [L(s, '🤖 Não entendi. ', '🤖 No entendí. ') + HOWTO(s) + '\n\n' + PERSON(s)] };
     }
     s.fails = 0;
     if (s.step === 'confirming' || s.step === 'idle') s.step = 'collecting';
@@ -310,10 +345,9 @@ function makeBot(deps) {
       if (!has(s)) { const n = s.edit.number; return hand(`QUER CANCELAR o pedido #${n} (tirou tudo)`, L(s, `Sem nenhum item, o pedido *#${n}* seria cancelado. Vou chamar a equipe para confirmar. 🙏`, `Sin ningún ítem, el pedido *#${n}* se cancelaría. Llamo al equipo para confirmar. 🙏`)); }
       const x = diff(m, s); if (!x.text) { const n = s.edit.number; reset(s); return { replies: [L(s, `O pedido *#${n}* já está assim. 👍`, `El pedido *#${n}* ya está así. 👍`)] }; }
       if (s.edit.paid && (x.where || x.pay || summary(m, { items: s.d.items, drinks: s.d.drinks }, s).sub < summary(m, { items: s.edit.items, drinks: s.edit.drinks }, s).sub)) return hand(`Quer MUDAR o pedido #${s.edit.number}, que já está PAGO: ${x.text}`, L(s, `Como o pedido *#${s.edit.number}* já está pago, vou chamar a equipe para acertar com você. 🙏`, `Como el pedido *#${s.edit.number}* ya está pagado, llamo al equipo para resolverlo contigo. 🙏`));
-      if (x.less && s.edit.status === 'preparando') return hand(`Quer MUDAR o pedido #${s.edit.number}, que já está em preparo: ${x.text}`, L(s, `O pedido *#${s.edit.number}* já está sendo preparado. Vou ver com a cozinha se ainda dá tempo e já te respondem. 🙏`, `El pedido *#${s.edit.number}* ya se está preparando. Veo con la cocina si aún hay tiempo y te responden. 🙏`));
     }
     if (s.pending === 'address' && s.addrTry && !s.d.address) return { replies: [L(s, 'Qual o *número* da casa? Se não tiver, me diga um ponto de referência.', '¿Cuál es el *número* de la casa? Si no tiene, dime una referencia.')] };
-    if (yesBut && JSON.stringify(s.d) === before) { s.step = 'confirming'; s.pending = 'confirm'; return { replies: [L(s, 'Ainda não mandei, porque você escreveu algo além do SIM e eu não entendi. Se está tudo certo, responda só *SIM*. Para falar com uma pessoa, digite *atendente*.', 'Todavía no lo envié, porque escribiste algo más y no entendí. Si está todo bien, responde solo *SÍ*. Para hablar con una persona, escribe *asesor*.')] }; }
+    if (yesBut && JSON.stringify(s.d) === before) { s.step = 'confirming'; s.pending = 'confirm'; return { replies: [L(s, '🤖 Ainda não mandei: não entendi uma parte do que você escreveu.\n\n', '🤖 Todavía no lo envié: no entendí una parte.\n\n') + ask(m, s) + '\n' + PERSON(s)] }; }
     return { replies: [pre + ask(m, s)] };
   }
   // pedido parado: lembra o cliente uma vez que ainda NAO foi para a cozinha; se nao responder, avisa a equipe
@@ -323,7 +357,7 @@ function makeBot(deps) {
       const age = now - (s.at || 0);
       if (s.step === 'idle' || !has(s) || now < s.mutedUntil || age < 5 * 60e3 || age > 60 * 60e3 || (s.nudged && (s.warned || age < 15 * 60e3))) continue;
       m = m || await deps.menu(); if (!m.open) break;
-      if (!s.nudged) { s.nudged = true; const at = s.pending; out.push({ phone, text: (s.edit ? L(s, `⏳ A mudança no pedido *#${s.edit.number}* *ainda não foi para a cozinha*. `, `⏳ El cambio en el pedido *#${s.edit.number}* *todavía no fue a la cocina*. `) : L(s, '⏳ Seu pedido *ainda não foi para a cozinha*. ', '⏳ Tu pedido *todavía no fue a la cocina*. ')) + (at === 'confirm' ? L(s, 'Posso mandar? Responda só *SIM*, ou me diga o que mudar.', '¿Lo envío? Responde solo *SÍ*, o dime qué cambiar.') : at === 'addnew' ? askDup(s, s.known) : L(s, 'Falta só isto:\n', 'Falta solo esto:\n') + ask(m, s)) }); }
+      if (!s.nudged) { s.nudged = true; const at = s.pending; out.push({ phone, text: (s.edit ? L(s, `⏳ A mudança no pedido *#${s.edit.number}* *ainda não foi para a cozinha*. `, `⏳ El cambio en el pedido *#${s.edit.number}* *todavía no fue a la cocina*. `) : L(s, '⏳ Seu pedido *ainda não foi para a cozinha*. ', '⏳ Tu pedido *todavía no fue a la cocina*. ')) + (at === 'confirm' ? '\n\n' + ask(m, s) : at === 'alter' ? ALTER(s) : at === 'addnew' ? askDup(s, s.known) : L(s, 'Falta só isto:\n', 'Falta solo esto:\n') + ask(m, s)) }); }
       else { s.warned = true; const d = { items: s.d.items, drinks: Object.fromEntries(Object.entries(s.d.drinks).filter(([k]) => k !== '__any')) }; await deps.handoff({ phone, name: s.d.name, reason: (s.edit ? `Mudança no #${s.edit.number} parada` : 'Pedido parado') + ', cliente não confirmou: ' + summary(m, d, s).lines.join(', '), text: '' }); }
     }
     return out;

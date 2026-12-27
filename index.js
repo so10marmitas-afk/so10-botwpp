@@ -18,7 +18,7 @@ let sock = null, ready = false, mode = 'observar';
 const active = () => mode === 'atender';
 const jids = readJ('contatos.json', {});
 
-const bot = makeBot({ get observe() { return !active(); }, now: Date.now, menu: api.menu, lastOrder: api.lastOrder, createOrder: api.createOrder, amendOrder: api.amendOrder, lastAddress: api.lastAddress, joinMinutes: 15, handoff: api.handoff });
+const bot = makeBot({ get observe() { return !active(); }, now: Date.now, menu: api.menu, lastOrder: api.lastOrder, createOrder: api.createOrder, amendOrder: api.amendOrder, lastAddress: api.lastAddress, joinMinutes: 45, handoff: api.handoff });
 try { bot.restore(fs.readFileSync(file('conversas.json'), 'utf8')); } catch (e) {}
 
 let B = null; // biblioteca do WhatsApp

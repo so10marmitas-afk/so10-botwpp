@@ -24,7 +24,7 @@ const P = (t) => parse(t, { dishes, drinks });
   const B = '2 frango, retirar, pix'; let x = rig(), r;
   await x.say(B); r = await x.say('sim, e mais um suco de goiaba'); ok(!x.orders.length && /Confere/.test(r) && /1x Suco/.test(r), '"sim, e mais um suco": nao manda, mostra o resumo novo', r);
   await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 2, goiaba: 1 }, 'depois do SIM vai completo');
-  x = rig(); await x.say(B); r = await x.say('sim manda bem rapidinho'); ok(!x.orders.length && /só \*SIM\*/.test(r), 'sim com algo que nao entendeu: pergunta', r); await x.say('sim'); ok(x.orders.length === 1, 'e o SIM seguinte manda');
+  x = rig(); await x.say(B); r = await x.say('sim manda bem rapidinho'); ok(!x.orders.length && /não entendi/.test(r), 'sim com algo que nao entendeu: pergunta', r); await x.say('sim'); ok(x.orders.length === 1, 'e o SIM seguinte manda');
   // repetir nao dobra
   x = rig(); await x.say('2 frango'); await x.say('2 frango'); await x.say('quero 2 frango pra retirar no pix'); await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 2 }, 'repetiu 2 frango: continua 2');
   x = rig(); await x.say('2 frango\n2 frango\nretirar\npix'); await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 2 }, 'mesma linha enviada duas vezes');
