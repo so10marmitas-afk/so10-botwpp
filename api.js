@@ -75,6 +75,7 @@ const unclaimPrint = async (id) => rest(`orders?id=eq.${id}`, { method: 'PATCH',
 // { staff: a equipe esta com a conversa, back: quando devolveu ao robo }
 const owner = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=at,meta&order=id.desc&limit=1`), n = r && r[0]; return { staff: !!n && n.meta.by === 'equipe', back: n && n.meta.by === 'robo' ? +new Date(n.at) : 0 }; };
 // respostas escritas na tela Conversas
+const phoneReply = async (phone) => rest('rpc/phone_reply', { method: 'POST', body: JSON.stringify({ p_phone: phone }) });
 const outbox = async () => rest('outbox?state=eq.fila&order=id&limit=20');
 const outboxState = async (id, from, state, error) => ((await rest(`outbox?id=eq.${id}&state=eq.${from}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ state, error: error || null }) })) || []).length > 0;
 // audio, foto e PDF
@@ -89,4 +90,4 @@ async function cleanMedia(days = 7) { // guarda uma semana
   } return n;
 }
 const withStaff = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=meta&order=id.desc&limit=1`); return !!(r && r[0] && r[0].meta.by === 'equipe'); };
-module.exports = { owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+module.exports = { phoneReply, owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };

@@ -71,6 +71,15 @@ async function connect() {
     }
   });
 }
+// um robo so: se houver outro ligado (VPS ou outro computador), este espera
+const ID = cfg.id || (cfg.id = require('crypto').randomUUID()); writeJ('config.json', cfg);
+const otherRobot = (h) => !!(h && h.connected && h.id !== ID && Date.now() - Date.parse(h.at) < 100e3 && Date.now() - Date.parse(h.at) > -600e3);
+let waiting = false;
+async function start() {
+  const h = await api.setting('bot_heartbeat').catch(() => null);
+  if (otherRobot(h)) { waiting = true; stat.whatsapp = 'outro'; if (stat.outro !== h.at) console.log('Outro robo ligado: esperando'); stat.outro = h.at; return setTimeout(start, 20000); }
+  waiting = false; stat.outro = null; stat.whatsapp = 'ligando'; again();
+}
 const again = () => connect().catch((e) => { stat.whatsapp = 'erro'; stat.erro = e.message; console.error('whatsapp', e.message); setTimeout(again, 20000); });
 
 // modo (observar/atender) vem da tela Ajustes
@@ -112,7 +121,8 @@ async function pump() {
 
 // sinal de vida para as etiquetas do topo das telas
 async function beat() {
-  api.heartbeat({ at: new Date().toISOString(), connected: ready, observe: !active(), recv: stat.recebidas, unread: stat.ilegiveis, last_recv: stat.ultima, err: stat.erro, where: WIN ? 'pc' : 'servidor', v: 2 }).catch((e) => { stat.banco = e.message; });
+  if (!waiting) { const h = await api.setting('bot_heartbeat').catch(() => null); stat.dois = otherRobot(h); }
+  if (!waiting) api.heartbeat({ id: ID, two: !!stat.dois, at: new Date().toISOString(), connected: ready, observe: !active(), recv: stat.recebidas, unread: stat.ilegiveis, last_recv: stat.ultima, err: stat.erro, where: WIN ? 'pc' : 'servidor', v: 2 }).catch((e) => { stat.banco = e.message; });
   if (PRINT) api.printBeat({ at: new Date().toISOString(), ok: !!stat.impressora && !stat.erroImpressao && !cfg.pausar, printer: stat.impressora, err: stat.erroImpressao }).catch(() => {});
 }
 
@@ -130,6 +140,6 @@ require('./painel').start({
   setPrinter: async (n) => { cfg.impressora = n || undefined; writeJ('config.json', cfg); await findPrinter(); beat(); },
   test: async () => { if (!stat.impressora) await findPrinter(); if (!stat.impressora) throw new Error('Nenhuma impressora encontrada'); await P.print(stat.impressora, C.ticket(C.testOrder())); stat.erroImpressao = null; beat(); }
 }, async () => { // so liga se nao houver outro programa igual aberto
-  await readMode(); again(); await findPrinter(); setInterval(findPrinter, 60000); setInterval(pump, 4000); beat(); setInterval(beat, 30000);
+  await readMode(); await start(); await findPrinter(); setInterval(findPrinter, 60000); setInterval(pump, 4000); beat(); setInterval(beat, 30000);
   setInterval(() => { if (ready) H.sweep((p) => jids[p]).catch((e) => console.error('lembrete', e.message)); }, 30000);
 });

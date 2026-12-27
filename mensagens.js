@@ -71,7 +71,7 @@ function makeHandler(deps) {
     if (md) deps.media(msg, file, md.type).catch((e) => { stat.erro = e.message; console.error('midia', e.message); }); // baixa em paralelo, nao atrasa a conversa
     if (key.fromMe) { // alguem da equipe respondeu pelo celular: robo se cala nessa conversa
       clearTimeout((buf.get(phone) || {}).t); buf.delete(phone);
-      await safe(api.log({ ...row, dir: 'human', ...(md ? { meta: { media: file } } : {}) })); if (age < 10 * 60e3) await inOrder(phone, () => bot.onMessage({ phone, fromMe: true })); return;
+      await safe(api.log({ ...row, dir: 'human', ...(md ? { meta: { media: file } } : {}) })); if (age < 10 * 60e3 && api.phoneReply) await safe(api.phoneReply(phone)); if (age < 10 * 60e3) await inOrder(phone, () => bot.onMessage({ phone, fromMe: true })); return;
     }
     stat.recebidas++; stat.ultima = new Date(deps.now()).toISOString();
     await safe(api.log({ ...row, dir: 'in', meta: { name: msg.pushName || null, ...(md ? { media: file } : {}) } }));

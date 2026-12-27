@@ -14,7 +14,7 @@ main{max-width:920px;margin:0 auto;padding:20px;display:grid;grid-template-colum
 const $=i=>document.getElementById(i),set=(i,t,c)=>{$(i).textContent=t;$(i).className='s '+(c||'')};let lq='',ls='';
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'x-so10':'1'},body:JSON.stringify(b||{})}).then(async r=>{const t=await r.text();if(!r.ok)throw Error(t);return t});
 async function go(){let d;try{d=await(await fetch('/estado')).json()}catch(e){set('wa','Programa desligado. Reinicie o computador.','bad');return}
-const W={conectado:['Conectado','ok'],qr:['Falta conectar: leia o código abaixo','wait'],ligando:['Ligando…','wait'],reconectando:['Reconectando…','wait'],erro:['Sem conexão: '+(d.erro||''),'bad']}[d.whatsapp];set('wa',W[0],W[1]);
+const W={conectado:['Conectado','ok'],qr:['Falta conectar: leia o código abaixo','wait'],ligando:['Ligando…','wait'],outro:['Já existe outro robô ligado. Desligue o robô da VPS; este entra sozinho em até 2 minutos.','bad'],reconectando:['Reconectando…','wait'],erro:['Sem conexão: '+(d.erro||''),'bad']}[d.whatsapp];if(d.dois&&d.whatsapp==='conectado'){W[0]='Conectado, mas há DOIS robôs ligados. Desligue o da VPS.';W[1]='bad'}set('wa',W[0],W[1]);
 if(d.svg!==lq){lq=d.svg;$('qr').innerHTML=d.svg?d.svg+'<ol><li>No celular da loja, abra o WhatsApp.</li><li>Toque em <b>Aparelhos conectados</b>.</li><li>Toque em <b>Conectar aparelho</b> e aponte para o código.</li></ol>':''}
 $('rec').textContent=d.whatsapp==='conectado'?'Mensagens recebidas desde que ligou: '+d.recebidas+(d.ilegiveis?' ('+d.ilegiveis+' chegaram sem dar para ler)':''):'';
 set('imp',d.impressora?(d.erroImpressao?'Erro: '+d.erroImpressao:'Pronta: '+d.impressora):(d.erroImpressao||'Procurando…'),d.impressora&&!d.erroImpressao?'ok':'bad');
