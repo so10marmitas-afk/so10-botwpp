@@ -15,6 +15,12 @@ function kindOf(m) {
   if (m.stickerMessage) return 'figurinha'; if (m.locationMessage || m.liveLocationMessage) return 'localizacao'; if (m.contactMessage || m.contactsArrayMessage) return 'contato';
   return textOf(m) ? 'text' : null;
 }
+// so guarda o que a tela sabe abrir com seguranca
+const MIDIA = { audio: { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' }, image: { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }, document: { 'application/pdf': 'pdf' } };
+function mediaOf(kind, m) {
+  const x = kind === 'audio' ? m.audioMessage : kind === 'image' ? m.imageMessage : kind === 'document' ? m.documentMessage || (m.documentWithCaptionMessage && m.documentWithCaptionMessage.message && m.documentWithCaptionMessage.message.documentMessage) : null;
+  const type = x && String(x.mimetype || '').split(';')[0].trim().toLowerCase(), ext = x && MIDIA[kind][type]; return ext && secs(x.fileLength) <= 5e6 ? { type, ext } : null;
+}
 const secs = (t) => Number(t && t.low !== undefined ? t.low : t) || 0;
 
 // deps: { api, bot, active(), normalize(content), pnOf(lid), send(jid,text), remember(phone,jid), wait, stat, now() }
@@ -29,9 +35,10 @@ function makeHandler(deps) {
 
   async function answer(b) { // b: { phone, jid, name, text, kind }
     if (!deps.active()) return;
-    if (/^id/.test(b.phone)) return safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'O WhatsApp não mostrou o número deste cliente. Atenda pelo celular.' }));
+    if (/^id/.test(b.phone)) return safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'O WhatsApp não mostrou o número deste cliente. Responda por aqui e peça o telefone.' }));
     if (await api.isBlocked(b.phone)) return;
-    if (await api.withStaff(b.phone)) { bot.forget(b.phone); return; } // equipe assumiu: esquece o pedido pela metade, para nao duplicar
+    const who = api.owner ? await api.owner(b.phone) : { staff: await api.withStaff(b.phone) }; if (who.back) bot.release(b.phone, who.back);
+    if (who.staff) { bot.forget(b.phone); return; } // equipe assumiu: esquece o pedido pela metade, para nao duplicar
     const res = await bot.onMessage({ phone: b.phone, name: b.name, text: b.text, kind: b.kind });
     if (res.order) await safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'Pedido #' + res.order.number + ' criado pelo robô', meta: { order: res.order.number } }));
     if (res.asked) await safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'Pedido #' + res.asked.number + ': cliente pediu para mudar, esperando a cozinha. ' + res.change, meta: { order: res.asked.number } }));
@@ -60,12 +67,14 @@ function makeHandler(deps) {
     const n = key.fromMe ? 0 : hits(phone); if (n > 80) return;
     deps.remember(phone, jid);
     const row = { phone, kind, text: textOf(m).slice(0, 2000), at: new Date(at).toISOString() };
+    const md = deps.media && n <= 30 && mediaOf(kind, m), file = md && new Date(at).toISOString().slice(0, 10) + '/' + require('crypto').randomUUID() + '.' + md.ext;
+    if (md) deps.media(msg, file, md.type).catch((e) => { stat.erro = e.message; console.error('midia', e.message); }); // baixa em paralelo, nao atrasa a conversa
     if (key.fromMe) { // alguem da equipe respondeu pelo celular: robo se cala nessa conversa
       clearTimeout((buf.get(phone) || {}).t); buf.delete(phone);
-      await safe(api.log({ ...row, dir: 'human' })); if (age < 10 * 60e3) await inOrder(phone, () => bot.onMessage({ phone, fromMe: true })); return;
+      await safe(api.log({ ...row, dir: 'human', ...(md ? { meta: { media: file } } : {}) })); if (age < 10 * 60e3) await inOrder(phone, () => bot.onMessage({ phone, fromMe: true })); return;
     }
     stat.recebidas++; stat.ultima = new Date(deps.now()).toISOString();
-    await safe(api.log({ ...row, dir: 'in', meta: { name: msg.pushName || null } }));
+    await safe(api.log({ ...row, dir: 'in', meta: { name: msg.pushName || null, ...(md ? { media: file } : {}) } }));
     if (/^\d{10,11}$/.test(phone)) await safe(api.touchCustomer(phone, msg.pushName));
     if (age > 10 * 60e3) return; // chegou enquanto o computador estava desligado: fica na tela, o robo nao responde atrasado
     if (n > 30) { if (n === 31) await safe(api.log({ phone, dir: 'note', kind: 'text', text: 'Mensagens demais em pouco tempo: o robô parou de responder este número por alguns minutos.' })); return; }
@@ -81,6 +90,24 @@ function makeHandler(deps) {
     }
     if (deps.saved) deps.saved();
   }
-  return { sweep, upsert: async ({ messages }) => { for (const m of messages || []) { try { await one(m); } catch (e) { stat.erro = e.message; console.error('mensagem', e.message); } } }, flush, mine };
+  // manda o que a equipe escreveu na tela Conversas (chamado a cada 2 s)
+  let sending = false;
+  async function outbox(jidOf) {
+    if (sending) return; sending = true;
+    try {
+      for (const o of await api.outbox()) {
+        if (deps.now() - new Date(o.at) > 5 * 60e3) { await api.outboxState(o.id, 'fila', 'erro', 'O programa da loja estava desligado'); continue; } // nao manda resposta velha
+        if (!(await api.outboxState(o.id, 'fila', 'enviando'))) continue;
+        clearTimeout((buf.get(o.phone) || {}).t); buf.delete(o.phone); bot.forget(o.phone);
+        try {
+          const jid = await jidOf(o.phone); if (!jid) throw new Error('Este número não tem WhatsApp');
+          await inOrderThrow(o.phone, () => deps.send(jid, o.text, mine, true));
+          await safe(api.log({ phone: o.phone, dir: 'human', kind: 'text', text: o.text, meta: { out: o.id } })); await api.outboxState(o.id, 'enviando', 'enviada');
+        } catch (e) { await safe(api.outboxState(o.id, 'enviando', 'erro', e.message.slice(0, 200))); }
+      }
+    } finally { sending = false; }
+  }
+  const inOrderThrow = (phone, fn) => new Promise((res, rej) => { inOrder(phone, () => fn().then(res, rej)); });
+  return { sweep, outbox, upsert: async ({ messages }) => { for (const m of messages || []) { try { await one(m); } catch (e) { stat.erro = e.message; console.error('mensagem', e.message); } } }, flush, mine };
 }
-module.exports = { makeHandler, phoneOf, kindOf, textOf };
+module.exports = { mediaOf, makeHandler, phoneOf, kindOf, textOf };

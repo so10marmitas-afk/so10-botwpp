@@ -72,5 +72,21 @@ const toPrint = async () => rest(`orders?day=eq.${today()}&printed_at=is.null&st
 const claimPrint = async (id) => ((await rest(`orders?id=eq.${id}&printed_at=is.null&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ printed_at: new Date().toISOString() }) })) || []).length > 0;
 const unclaimPrint = async (id) => rest(`orders?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ printed_at: null }) });
 // a equipe assumiu a conversa (ou lancou o pedido por ela) nas ultimas 2 horas?
+// { staff: a equipe esta com a conversa, back: quando devolveu ao robo }
+const owner = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=at,meta&order=id.desc&limit=1`), n = r && r[0]; return { staff: !!n && n.meta.by === 'equipe', back: n && n.meta.by === 'robo' ? +new Date(n.at) : 0 }; };
+// respostas escritas na tela Conversas
+const outbox = async () => rest('outbox?state=eq.fila&order=id&limit=20');
+const outboxState = async (id, from, state, error) => ((await rest(`outbox?id=eq.${id}&state=eq.${from}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ state, error: error || null }) })) || []).length > 0;
+// audio, foto e PDF
+async function storage(path, opt = {}) { const t = await token(), r = await fetch(URL_ + '/storage/v1/' + path, { ...opt, headers: { apikey: SERVICE || ANON, Authorization: 'Bearer ' + t, ...(opt.headers || {}) } }); if (!r.ok) throw new Error('midia ' + r.status + ' ' + (await r.text()).slice(0, 150)); return r.json().catch(() => null); }
+const saveMedia = async (name, type, buf) => storage('object/midia/' + name, { method: 'POST', headers: { 'Content-Type': type }, body: buf });
+async function cleanMedia(days = 7) { // guarda uma semana
+  const J = { 'Content-Type': 'application/json' }, lim = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10); let n = 0;
+  for (const f of (await storage('object/list/midia', { method: 'POST', headers: J, body: JSON.stringify({ prefix: '', limit: 100 }) })) || []) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(f.name) || f.name >= lim) continue;
+    const L = (await storage('object/list/midia', { method: 'POST', headers: J, body: JSON.stringify({ prefix: f.name + '/', limit: 1000 }) })) || [];
+    if (L.length) { await storage('object/midia', { method: 'DELETE', headers: J, body: JSON.stringify({ prefixes: L.map((x) => f.name + '/' + x.name) }) }); n += L.length; }
+  } return n;
+}
 const withStaff = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=meta&order=id.desc&limit=1`); return !!(r && r[0] && r[0].meta.by === 'equipe'); };
-module.exports = { requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+module.exports = { owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };

@@ -37,6 +37,20 @@ function rig(on = true) {
   x = rig(); await x.msg(J, '', { message: { imageMessage: {} } }); await wait(60); ok(/comprovante/.test(x.sent[0][1]), 'foto = comprovante');
   x = rig(); x.closed = true; await x.msg(J, 'oi'); await wait(60); await x.msg(J, 'ta ai?'); await wait(60); ok(x.sent.length === 1 && /10h30/.test(x.sent[0][1]), 'fechado: avisa uma vez so');
   x = rig(); await x.msg(J, '1 omelete para entrega'); await wait(60); const y = rig(); y.bot.restore(x.bot.dump()); await y.msg(J, 'Rua Verso 100, Vila dos Andrades'); await wait(60); ok(/Pix/.test(y.sent[0][1]), 'reiniciou o computador: continua o pedido');
+  { // resposta escrita na tela Conversas
+    x = rig(false); const st = {}, rows = [{ id: 1, at: new Date(), phone: '11911112222', text: 'Oi, aqui é a equipe' }, { id: 2, at: new Date(Date.now() - 9 * 60e3), phone: '11911112222', text: 'velha' }, { id: 3, at: new Date(), phone: '11900000000', text: 'sem zap' }]; let staff = { staff: false, back: 0 };
+    const logs = [], sent = []; const api = { log: async (r) => logs.push(r), touchCustomer: async () => {}, isBlocked: async () => false, owner: async () => staff, outbox: async () => rows.filter((r) => !st[r.id]), outboxState: async (id, f, s) => { if ((st[id] || 'fila') !== f) return false; st[id] = s; return true; } };
+    const saved = [], bot2 = makeBot({ now: Date.now, menu: async () => ({ open: true, dishes, drinks, sold: {} }), handoff: async () => {}, lastOrder: async () => null });
+    const h = makeHandler({ api, bot: bot2, active: () => true, stat: { recebidas: 0, ilegiveis: 0 }, wait: 5, now: Date.now, normalize: (m) => m, pnOf: async () => null, remember() {}, media: async (m, n, ty) => saved.push([n, ty]), send: async (j, tx, mine, eq) => { const id = 'E' + sent.length; mine.add(id); sent.push([j, tx, eq]); await h.upsert({ messages: [{ key: { id, remoteJid: j, fromMe: true }, message: { conversation: tx }, messageTimestamp: Date.now() / 1000 }] }); } });
+    const m = (id, message) => h.upsert({ messages: [{ key: { id, remoteJid: J }, message, pushName: 'Ana', messageTimestamp: Date.now() / 1000 }] });
+    await h.outbox(async (p) => (p === '11911112222' ? J : null)); await h.outbox(async () => J);
+    ok(sent.length === 1 && sent[0][2] === true && st[1] === 'enviada' && st[2] === 'erro' && st[3] === 'erro' && logs.length === 1 && logs[0].dir === 'human', 'tela Conversas: envia uma vez, registra, nao manda resposta velha');
+    staff = { staff: true, back: 0 }; await m('a1', { conversation: '1 omelete' }); await wait(30); ok(sent.length === 1, 'equipe na conversa: robo quieto');
+    staff = { staff: false, back: Date.now() }; await m('a2', { conversation: '1 omelete' }); await wait(30); ok(sent.length === 2, 'devolveu ao robo: ele volta a responder');
+    await m('a3', { conversation: 'atendente' }); await wait(30); const k = sent.length; staff = { staff: false, back: 0 }; await m('a4', { conversation: '1 omelete' }); await wait(30); const quiet = sent.length === k; staff = { staff: false, back: Date.now() + 5 }; await m('a5', { conversation: '1 omelete' }); await wait(30); ok(quiet && sent.length === k + 1, 'chamou uma pessoa: robo quieto ate a equipe devolver');
+    await m('b1', { audioMessage: { mimetype: 'audio/ogg; codecs=opus', fileLength: 9000 } }); await m('b2', { documentMessage: { mimetype: 'text/html', fileLength: 10 } }); await m('b3', { imageMessage: { mimetype: 'image/jpeg', fileLength: 9e6 } }); await m('b4', { imageMessage: { mimetype: 'image/jpeg', fileLength: { low: 5000 } } }); await wait(30);
+    ok(saved.length === 2 && /\.ogg$/.test(saved[0][0]) && /\.jpg$/.test(saved[1][0]) && logs.find((l) => l.kind === 'audio').meta.media === saved[0][0], 'guarda audio e foto; recusa html e arquivo grande');
+  }
   const L = C.lines({ ...C.testOrder(), address: 'Rua '.padEnd(90, 'x'), notes: 'sem cebola' }); ok(L.every((l) => l.t.length <= (l.size === 2 ? 16 : 32)), 'comanda cabe em 32 colunas');
   console.log(fails ? fails + ' FALHAS' : 'TUDO OK'); process.exit(fails ? 1 : 0);
 })();

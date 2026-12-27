@@ -22,10 +22,10 @@ const bot = makeBot({ get observe() { return !active(); }, now: Date.now, menu: 
 try { bot.restore(fs.readFileSync(file('conversas.json'), 'utf8')); } catch (e) {}
 
 let B = null; // biblioteca do WhatsApp
-async function send(jid, text, mine) {
-  if (!ready || !active()) throw new Error('WhatsApp desligado');
+async function send(jid, text, mine, staff) { // staff: a equipe escreveu na tela, vale mesmo com o robo so observando
+  if (!ready || (!active() && !staff)) throw new Error('WhatsApp desligado');
   const messageId = B.generateMessageIDV2(sock.user && sock.user.id); if (mine) mine.add(messageId); // marca ANTES de enviar, para o robo nao se confundir com a equipe
-  await sock.sendPresenceUpdate('composing', jid).catch(() => {}); await sleep(900 + Math.random() * 1300);
+  await sock.sendPresenceUpdate('composing', jid).catch(() => {}); await sleep(staff ? 400 : 900 + Math.random() * 1300);
   await sock.sendMessage(jid, { text }, { messageId }); await sock.sendPresenceUpdate('paused', jid).catch(() => {});
 }
 const H = makeHandler({
@@ -33,8 +33,19 @@ const H = makeHandler({
   normalize: (m) => (m ? B.normalizeMessageContent(m) : null),
   pnOf: async (lid) => { const pn = await sock.signalRepository.lidMapping.getPNForLID(lid); return pn ? B.jidNormalizedUser(pn) : null; },
   remember: (phone, jid) => { if (jids[phone] !== jid) { jids[phone] = jid; writeJ('contatos.json', jids); } },
-  saved: () => writeJ('conversas.json', bot.dump())
+  saved: () => writeJ('conversas.json', bot.dump()),
+  media: async (msg, name, type) => {
+    const s = sock; let buf = null;
+    for (let i = 0; i < 3 && !buf; i++) { try { buf = await B.downloadMediaMessage(msg, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: s.updateMediaMessage }); } catch (e) { if (i === 2) throw e; await sleep(1500 * (i + 1)); } }
+    if (buf && buf.length && buf.length <= 5e6) await api.saveMedia(name, type, buf);
+  }
 });
+async function jidFor(phone) {
+  if (jids[phone]) return jids[phone]; if (/^id/.test(phone)) return null;
+  const r = await sock.onWhatsApp((/^\d{10,11}$/.test(phone) ? '55' : '') + phone); return r && r[0] && r[0].exists ? r[0].jid : null;
+}
+setInterval(() => { if (ready) H.outbox(jidFor).catch((e) => console.error('respostas', e.message)); }, 2000);
+setTimeout(() => api.cleanMedia().catch((e) => console.error('limpeza', e.message)), 120e3); setInterval(() => api.cleanMedia().catch(() => {}), 12 * 3600e3);
 
 let retry = 0;
 async function connect() {

@@ -376,6 +376,6 @@ function makeBot(deps) {
   // guarda as conversas em andamento, para nao perder o pedido se o computador reiniciar
   const dump = () => JSON.stringify([...S].filter(([, v]) => deps.now() - (v.at || 0) < 6 * 3600e3));
   const restore = (txt) => { try { JSON.parse(txt).forEach(([k, v]) => S.set(k, v)); } catch (e) {} };
-  return { onMessage, tick, forget: (p) => S.delete(p), dump, restore, _state: S };
+  return { onMessage, tick, forget: (p) => S.delete(p), release: (p, at) => { const s = S.get(p); if (s && s.mutedUntil && at > s.mutedUntil - HUMAN_MUTE_MS) s.mutedUntil = 0; }, dump, restore, _state: S };
 }
 module.exports = { makeBot };
