@@ -20,6 +20,9 @@ const secs = (t) => Number(t && t.low !== undefined ? t.low : t) || 0;
 // deps: { api, bot, active(), normalize(content), pnOf(lid), send(jid,text), remember(phone,jid), wait, stat, now() }
 function makeHandler(deps) {
   const { api, bot, stat } = deps, seen = new Set(), mine = new Set(), buf = new Map(), chain = new Map();
+  // enxurrada: mais de 30 mensagens em 5 minutos do mesmo numero, o robo para de responder; mais de 80, nem registra
+  const rate = new Map();
+  const hits = (phone) => { const n = deps.now(), a = (rate.get(phone) || []).filter((t) => n - t < 5 * 60e3); a.push(n); rate.set(phone, a.slice(-100)); if (rate.size > 3000) rate.delete(rate.keys().next().value); return a.length; };
   const safe = (p) => Promise.resolve(p).catch((e) => { stat.erro = e.message; console.error('registro', e.message); });
   const cap = (s) => { if (s.size > 3000) s.delete(s.values().next().value); };
   const inOrder = (phone, fn) => { const p = (chain.get(phone) || Promise.resolve()).then(fn).catch((e) => { stat.erro = e.message; console.error('mensagem', e.message); }); chain.set(phone, p); p.then(() => { if (chain.get(phone) === p) chain.delete(phone); }); return p; };
@@ -53,6 +56,7 @@ function makeHandler(deps) {
     if (jid.endsWith('@lid')) num = (key.remoteJidAlt && /@s\.whatsapp\.net$/.test(key.remoteJidAlt) && key.remoteJidAlt) || (await Promise.resolve(deps.pnOf(jid)).catch(() => null)) || jid;
     const phone = phoneOf(num), at = secs(msg.messageTimestamp) * 1000 || deps.now(), age = deps.now() - at;
     if (age > 24 * 3600e3) return; // historico antigo nao interessa
+    const n = key.fromMe ? 0 : hits(phone); if (n > 80) return;
     deps.remember(phone, jid);
     const row = { phone, kind, text: textOf(m).slice(0, 2000), at: new Date(at).toISOString() };
     if (key.fromMe) { // alguem da equipe respondeu pelo celular: robo se cala nessa conversa
@@ -63,6 +67,7 @@ function makeHandler(deps) {
     await safe(api.log({ ...row, dir: 'in', meta: { name: msg.pushName || null } }));
     if (/^\d{10,11}$/.test(phone)) await safe(api.touchCustomer(phone, msg.pushName));
     if (age > 10 * 60e3) return; // chegou enquanto o computador estava desligado: fica na tela, o robo nao responde atrasado
+    if (n > 30) { if (n === 31) await safe(api.log({ phone, dir: 'note', kind: 'text', text: 'Mensagens demais em pouco tempo: o robô parou de responder este número por alguns minutos.' })); return; }
     queue({ phone, jid, name: msg.pushName, text: textOf(m), kind });
   }
   return { upsert: async ({ messages }) => { for (const m of messages || []) { try { await one(m); } catch (e) { stat.erro = e.message; console.error('mensagem', e.message); } } }, flush, mine };

@@ -26,6 +26,7 @@ function rig(on = true) {
   x = rig(); await x.msg(J, '', { message: { ephemeralMessage: { message: { extendedTextMessage: { text: '1 omelete' } } } } }); await wait(60); ok(x.sent.length === 1, 'le mensagem temporaria');
   x = rig(); await x.msg(J, 'ja respondo', { me: true }); await x.msg(J, 'oi'); await wait(60); ok(x.sent.length === 0 && x.logs.length === 2, 'equipe respondeu: robo se cala, conversa fica registrada');
   x = rig(); await x.msg(J, '1 omelete, retirar, pix'); await wait(60); x.staff = true; await x.msg(J, 'sim'); await wait(60); x.staff = false; await x.msg(J, 'sim'); await wait(60); ok(x.orders.length === 0, 'equipe lancou o pedido: robo nao cria outro');
+  x = rig(); for (let i = 0; i < 120; i++) await x.msg(J, 'spam ' + i); await wait(80); ok(x.sent.length <= 1 && x.logs.filter((l) => l.dir === 'in').length === 80, 'enxurrada: robo para de responder e de gravar'); await x.msg('5511955556666@s.whatsapp.net', '1 omelete'); await wait(60); ok(x.sent.some((y) => /5556666/.test(y[0])), 'outro cliente continua atendido');
   x = rig(false); await x.msg(J, '1 omelete'); await wait(60); ok(x.sent.length === 0 && x.logs.length === 1, 'observando: registra e nao responde');
   x = rig(); x.blocked.add('11911112222'); await x.msg(J, '1 omelete'); await wait(60); ok(x.sent.length === 0 && x.logs.length === 1, 'cliente na lista: nao responde, mas aparece');
   x = rig(); await x.msg(J, '1 omelete', { ago: 3600e3 }); await wait(60); ok(x.sent.length === 0 && x.logs.length === 1, 'mensagem de quando estava desligado: so registra');
