@@ -22,6 +22,9 @@ Não abre portas, então não conflita com o outro bot da VPS. A sessão fica no
 - Avisa o cliente (que pediu pelo WhatsApp): taxa definida + chave Pix, Pix recebido, pedido pronto, saiu para entrega.
 
 ## Modo observador (padrão)
-`OBSERVE=1` no `.env`: o robô só lê. Não responde, não cria pedido, não abre atendimento.
+Modo "observar" (botão na aba **Conversas** da equipe, chave `bot_mode`): o robô só lê. Não responde, não cria pedido, não abre atendimento.
 Ele grava tudo na tabela `bot_log` (cliente, o que o robô responderia, o que a equipe respondeu) e a tela
-**Observação** da área da equipe mostra lado a lado. Para ligar de verdade: `OBSERVE=0` e `docker compose up -d`.
+**Conversas** da área da equipe mostra lado a lado. Para ligar de verdade: botão "Ligar atendimento" na mesma aba.
+
+## No Windows
+O mesmo código roda no computador da loja (`node index.js`), imprime as comandas direto na térmica e abre um painel em http://127.0.0.1:3210. Os dados ficam em `../dados`. Nunca deixe duas cópias atendendo ao mesmo tempo.

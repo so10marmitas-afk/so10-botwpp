@@ -10,7 +10,10 @@ const HUMAN_MUTE_MS = 2 * 3600 * 1000;
 function makeBot(deps) {
   const S = new Map();
   const fresh = () => ({ items: {}, drinks: {}, delivery: null, address: null, pay: null, change: undefined, name: null, unassigned: 0 });
-  const st = (phone) => { if (!S.has(phone)) S.set(phone, { d: fresh(), step: 'idle', fails: 0, mutedUntil: 0, pending: null, amb: [] }); return S.get(phone); };
+  const st = (phone) => { if (!S.has(phone)) S.set(phone, { d: fresh(), step: 'idle', fails: 0, mutedUntil: 0, pending: null, amb: [] });
+    const s = S.get(phone), now = deps.now();
+    if (s.at && now - s.at > 3 * 3600e3) { s.d = fresh(); s.step = 'idle'; s.pending = null; s.amb = []; s.fails = 0; s.pixProof = null; s.ck = null; } // conversa antiga nao mistura com pedido novo
+    s.at = now; return s; };
   const drinkTotal = (n, u, p) => Math.floor(n / 2) * p + (n % 2) * u;
 
   function summary(m, d, s) {
@@ -23,6 +26,7 @@ function makeBot(deps) {
     return { lines, sub: sub + drinkTotal(dn, u, p) };
   }
   function menuText(m, s) {
+    if (!m.open && m.reason === 'hours') return L(s, 'Agora a gente está fechado. Atendemos de *segunda a sexta, das 10h30 às 14h30*. 😉', 'Ahora estamos cerrados. Atendemos de *lunes a viernes, de 10h30 a 14h30*. 😉');
     if (!m.open) return L(s, 'Hoje a gente não está atendendo. Volta no próximo dia útil! 😉', 'Hoy no atendemos. ¡Vuelve el próximo día hábil! 😉');
     const nm = (d) => (s.lang === 'es' ? (ESN[d.slug] || d.name) : d.name);
     return L(s, '*Cardápio de hoje* (marmita R$ 10):\n', '*Menú de hoy* (almuerzo R$ 10):\n') + m.dishes.map((d) => `• ${nm(d)}${m.sold[d.slug] ? L(s, ' (esgotado)', ' (agotado)') : ''}`).join('\n') +
@@ -116,7 +120,10 @@ function makeBot(deps) {
       const o = await deps.lastOrder(phone);
       if (o) { const T = s.lang === 'es' ? { novo: 'recibido, va a entrar a la cocina', preparando: 'en preparación', pronto: 'listo' + (o.is_delivery ? ', ya sale a entrega' : ', puedes recogerlo'), em_entrega: 'en camino', entregue: 'entregado', cancelado: 'cancelado' } : { novo: 'recebido, vai entrar na cozinha', preparando: 'sendo preparado', pronto: 'pronto' + (o.is_delivery ? ', já já sai para entrega' : ', pode retirar'), em_entrega: 'a caminho', entregue: 'entregue', cancelado: 'cancelado' }; return { replies: [L(s, `Seu pedido *#${o.number}* está ${T[o.status] || o.status}.`, `Tu pedido *#${o.number}* está ${T[o.status] || o.status}.`) + (o.pay_method === 'pix' && !o.paid ? L(s, '\nAinda não identificamos o Pix.', '\nTodavía no identificamos el Pix.') : '')] }; }
     }
-    if (!m.open) return { replies: [menuText(m, s)] };
+    if (!m.open) { // fechado: avisa uma vez a cada 6 horas, para nao ficar repetindo
+      if (s.closedAt && now - s.closedAt < 6 * 3600e3) return { replies: [] };
+      s.closedAt = now; return { replies: [menuText(m, s)] };
+    }
     if (!p.hasOrderData && !p.yes && !p.no) {
       const again = s.step !== 'idle' ? '\n\n' + ask(m, s) : '';
       let faq = null;
@@ -139,8 +146,9 @@ function makeBot(deps) {
       Object.entries(d.items).forEach(([id, qty]) => items.push({ kind: 'dish', id, qty }));
       Object.entries(d.drinks).forEach(([id, qty]) => items.push({ kind: 'drink', id, qty }));
       try {
-        const r = await deps.createOrder({ channel: 'whatsapp', is_delivery: !!d.delivery, address: d.address || '', phone, name: d.name || name || '', pay_method: d.pay, cash_change_for_cents: d.pay === 'dinheiro' && d.change ? d.change : null, items, notes: (s.pixProof && d.pay === 'pix') ? 'Cliente enviou comprovante Pix antes do pedido' : '' });
-        s.d = fresh(); s.step = 'idle'; s.pending = null; s.fails = 0; s.amb = [];
+        s.ck = s.ck || `wa-${phone}-${now}`;
+        const r = await deps.createOrder({ client_key: s.ck, channel: 'whatsapp', is_delivery: !!d.delivery, address: d.address || '', phone, name: d.name || name || '', pay_method: d.pay, cash_change_for_cents: d.pay === 'dinheiro' && d.change ? d.change : null, items, notes: (s.pixProof && d.pay === 'pix') ? 'Cliente enviou comprovante Pix antes do pedido' : '' });
+        s.d = fresh(); s.step = 'idle'; s.pending = null; s.fails = 0; s.amb = []; s.ck = null;
         let msg = L(s, `✅ Pedido *#${r.number}* recebido!\n`, `✅ ¡Pedido *#${r.number}* recibido!\n`);
         const hadProof = !!s.pixProof; s.pixProof = null;
         if (r.fee_pending) msg += L(s, 'Estamos confirmando a taxa de entrega e já te aviso o valor total' + (d.pay === 'pix' ? ' e a chave Pix' : '') + '.', 'Estamos confirmando el costo de entrega y te aviso el total' + (d.pay === 'pix' ? ' y la clave Pix' : '') + '.');
@@ -166,6 +174,9 @@ function makeBot(deps) {
     if (v && v.sold) { const nm = m.dishes.find((x) => x.slug === v.sold).name; delete s.d.items[v.sold]; return { replies: [L(s, `Poxa, *${nm}* acabou hoje. Quer trocar por outro prato?`, `Lo sentimos, *${ESN[v.sold] || nm}* se terminó hoy. ¿Quieres cambiar por otro plato?`)] }; }
     return { replies: [ask(m, s)] };
   }
-  return { onMessage, _state: S };
+  // guarda as conversas em andamento, para nao perder o pedido se o computador reiniciar
+  const dump = () => JSON.stringify([...S].filter(([, v]) => deps.now() - (v.at || 0) < 6 * 3600e3));
+  const restore = (txt) => { try { JSON.parse(txt).forEach(([k, v]) => S.set(k, v)); } catch (e) {} };
+  return { onMessage, forget: (p) => S.delete(p), dump, restore, _state: S };
 }
 module.exports = { makeBot };

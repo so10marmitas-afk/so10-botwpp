@@ -32,7 +32,12 @@ async function menu() {
     rest(`menu_schedule?weekday=eq.${dow(day)}&select=menu_id,open`), rest('drinks?active=eq.true&order=name'),
     rest(`daily_stock?day=eq.${day}&select=dish_id,sold_out`), rest('settings?select=key,value')]);
   const sc = sched[0]; const v = { open: !!(sc && sc.open && sc.menu_id), dishes: [], drinks, sold: {}, pixKey: null };
-  (cfg || []).forEach((c) => { if (c.key === 'pix_key') v.pixKey = c.value; });
+  const S = Object.fromEntries((cfg || []).map((c) => [c.key, c.value]));
+  v.pixKey = S.pix_key || null;
+  const mins = (t, d) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || d)); return +m[1] * 60 + +m[2]; };
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const now = mins(hm);
+  if (v.open && (S.orders_closed_day === day || now < mins(S.order_open, '05:00') || now >= mins(S.order_close, '16:00'))) { v.open = false; v.reason = 'hours'; }
   if (v.open) {
     const mi = await rest(`menu_items?menu_id=eq.${sc.menu_id}&select=position,dishes(id,slug,name,price_cents)&order=position`);
     v.dishes = mi.map((x) => x.dishes).filter(Boolean);
@@ -49,7 +54,7 @@ const toNotify = async () => rest(`orders?day=eq.${today()}&channel=eq.whatsapp&
 const markNotified = async (id, key) => rest(`orders?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ wa_notified: key }) });
 let blk = { at: 0, set: new Set() };
 async function isBlocked(phone) {
-  if (Date.now() - blk.at > 60000) { try { blk = { at: Date.now(), set: new Set((await rest('bot_blocklist?select=phone')).map((x) => x.phone)) }; } catch (e) { blk.at = Date.now() - 50000; } }
+  if (Date.now() - blk.at > 15000) { try { blk = { at: Date.now(), set: new Set((await rest('bot_blocklist?select=phone')).map((x) => x.phone)) }; } catch (e) { blk.at = Date.now() - 50000; } }
   return blk.set.has(phone);
 }
 // todo contato que escreve vira cliente (sem autorizacao de propaganda); nao sobrescreve dados existentes
@@ -58,4 +63,12 @@ const touchCustomer = async (phone, name) => {
   await rest(`customers?phone=eq.${phone}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ last_contact_at: new Date().toISOString() }) });
 };
 const heartbeat = async (v) => rest('settings?key=eq.bot_heartbeat', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ value: v }) });
-module.exports = { rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+const setting = async (key) => { const r = await rest('settings?key=eq.' + key + '&select=value'); return r && r[0] ? r[0].value : null; };
+const printBeat = async (v) => rest('settings?key=eq.print_heartbeat', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ value: v }) });
+// impressao: pega os pedidos sem comanda e "reserva" um por vez (dois computadores nunca imprimem o mesmo)
+const toPrint = async () => rest(`orders?day=eq.${today()}&printed_at=is.null&status=neq.cancelado&select=*,order_items(*)&order=created_at`);
+const claimPrint = async (id) => ((await rest(`orders?id=eq.${id}&printed_at=is.null&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ printed_at: new Date().toISOString() }) })) || []).length > 0;
+const unclaimPrint = async (id) => rest(`orders?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ printed_at: null }) });
+// a equipe assumiu a conversa (ou lancou o pedido por ela) nas ultimas 2 horas?
+const withStaff = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=meta&order=id.desc&limit=1`); return !!(r && r[0] && r[0].meta.by === 'equipe'); };
+module.exports = { withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
