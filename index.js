@@ -29,7 +29,7 @@ async function send(jid, text, mine) {
   await sock.sendMessage(jid, { text }, { messageId }); await sock.sendPresenceUpdate('paused', jid).catch(() => {});
 }
 const H = makeHandler({
-  api, bot, active, stat, wait: 3500, now: Date.now, send,
+  api, bot, active, stat, wait: 6000, now: Date.now, send,
   normalize: (m) => (m ? B.normalizeMessageContent(m) : null),
   pnOf: async (lid) => { const pn = await sock.signalRepository.lidMapping.getPNForLID(lid); return pn ? B.jidNormalizedUser(pn) : null; },
   remember: (phone, jid) => { if (jids[phone] !== jid) { jids[phone] = jid; writeJ('contatos.json', jids); } },
@@ -120,4 +120,5 @@ require('./painel').start({
   test: async () => { if (!stat.impressora) await findPrinter(); if (!stat.impressora) throw new Error('Nenhuma impressora encontrada'); await P.print(stat.impressora, C.ticket(C.testOrder())); stat.erroImpressao = null; beat(); }
 }, async () => { // so liga se nao houver outro programa igual aberto
   await readMode(); again(); await findPrinter(); setInterval(findPrinter, 60000); setInterval(pump, 4000); beat(); setInterval(beat, 30000);
+  setInterval(() => { if (ready) H.sweep((p) => jids[p]).catch((e) => console.error('lembrete', e.message)); }, 30000);
 });

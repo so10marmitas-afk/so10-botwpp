@@ -70,6 +70,16 @@ function makeHandler(deps) {
     if (n > 30) { if (n === 31) await safe(api.log({ phone, dir: 'note', kind: 'text', text: 'Mensagens demais em pouco tempo: o robô parou de responder este número por alguns minutos.' })); return; }
     queue({ phone, jid, name: msg.pushName, text: textOf(m), kind });
   }
-  return { upsert: async ({ messages }) => { for (const m of messages || []) { try { await one(m); } catch (e) { stat.erro = e.message; console.error('mensagem', e.message); } } }, flush, mine };
+  // lembretes de pedido parado (chamado a cada 30 s)
+  async function sweep(jidOf) {
+    if (!deps.active()) return;
+    for (const t of await bot.tick()) {
+      if (buf.has(t.phone) || chain.has(t.phone) || !jidOf(t.phone) || await api.isBlocked(t.phone)) continue;
+      if (await api.withStaff(t.phone)) { bot.forget(t.phone); continue; }
+      await inOrder(t.phone, async () => { await deps.send(jidOf(t.phone), t.text, mine); await safe(api.log({ phone: t.phone, dir: 'bot', kind: 'text', text: t.text })); });
+    }
+    if (deps.saved) deps.saved();
+  }
+  return { sweep, upsert: async ({ messages }) => { for (const m of messages || []) { try { await one(m); } catch (e) { stat.erro = e.message; console.error('mensagem', e.message); } } }, flush, mine };
 }
 module.exports = { makeHandler, phoneOf, kindOf, textOf };

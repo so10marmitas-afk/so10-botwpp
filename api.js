@@ -47,7 +47,7 @@ async function menu() {
   cache = { at: Date.now(), v }; return v;
 }
 const createOrder = async (p) => { cache.at = 0; return rest('rpc/create_order', { method: 'POST', body: JSON.stringify({ p }) }); };
-const lastOrder = async (phone) => (await rest(`orders?phone=eq.${phone}&day=eq.${today()}&status=neq.cancelado&order=created_at.desc&limit=1`))[0] || null;
+const lastOrder = async (phone) => (await rest(`orders?phone=eq.${phone}&day=eq.${today()}&status=neq.cancelado&select=*,order_items(name,qty)&order=created_at.desc&limit=1`))[0] || null;
 const handoff = async ({ phone, name, reason, text }) => rest('handoffs', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ phone, name: name || null, reason, last_text: (text || '').slice(0, 500) }) });
 const log = async (row) => rest('bot_log', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(row) });
 const toNotify = async () => rest(`orders?day=eq.${today()}&channel=eq.whatsapp&phone=not.is.null&status=neq.cancelado&select=id,number,phone,status,paid,pay_method,is_delivery,fee_pending,total_cents,delivery_fee_cents,wa_notified`);
