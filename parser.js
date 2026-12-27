@@ -70,11 +70,13 @@ function qtyFor(tokens, pos) {
 
 // "tira o suco", "troca o frango por omelete", "frango sem feijao": o que fazer com cada mencao
 const REM = new Set(['tira', 'tirar', 'tire', 'remove', 'remover', 'remova', 'cancela', 'cancelar', 'quita', 'quitar']);
-const SWAP = new Set(['troca', 'trocar', 'troque', 'substitui', 'substituir']);
+const SWAP = new Set(['troca', 'trocar', 'troque', 'substitui', 'substituir', 'muda', 'mudar', 'mude', 'altera', 'alterar', 'cambia', 'cambiar']);
 const ADD = new Set(['coloca', 'colocar', 'coloque', 'poe', 'por', 'pelo', 'pela', 'bota', 'adiciona', 'acrescenta', 'inclui', 'quero', 'mais', 'manda', 'agora', 'e_sim']);
 function modes(tokens) {
   let m = 'add'; return tokens.map((t, i) => {
-    if (REM.has(t) || ((t === 'quero' || t === 'precisa') && tokens[i - 1] === 'nao' && tokens[i + 1] !== 'mais')) m = 'rem';
+    if (t === 'nao' && /^(e|era|eh)$/.test(tokens[i + 1] || '')) m = 'from'; // "nao e goiaba, e manga"
+    else if (m === 'from' && (t === 'pra' || t === 'para' || (/^(e|era|eh)$/.test(t) && tokens[i - 1] !== 'nao'))) m = 'to';
+    else if (REM.has(t) || ((t === 'quero' || t === 'precisa') && tokens[i - 1] === 'nao' && tokens[i + 1] !== 'mais')) m = 'rem';
     else if (t === 'mais' && tokens[i - 1] === 'quero' && tokens[i - 2] === 'nao') m = 'rem';
     else if (SWAP.has(t) || (t === 'vez' && tokens[i + 1] === 'de') || t === 'inves') m = 'from';
     else if (ADD.has(t)) m = m === 'from' || m === 'to' ? 'to' : 'add';
@@ -96,7 +98,7 @@ function parse(text, ctx) {
   // mesma mencao com duas palavras ("bisteca com feijao") conta uma vez
   const merged = [];
   hits.forEach((h) => { const l = merged[merged.length - 1]; if (l && l.kind === h.kind && l.id === h.id && h.pos - (l.pos + l.len) <= 2 && tokens.slice(l.pos + l.len, h.pos).every((t) => SKIP.has(t))) return; merged.push(h); });
-  const md = modes(tokens), dishHits = [];
+  const md = modes(tokens), dishHits = [], bare = [];
   // "2 marmitas, frango e omelete": o 2 e o total, nao "2 frango"
   const saidAt = tokens.findIndex((t, i) => /^(marmitas?|marmitex|quentinhas?|pratos|almuerzos)$/.test(t) && (/^\d{1,2}$/.test(tokens[i - 1]) || tokens[i - 1] in NUM));
   const said = saidAt < 0 ? 0 : /^\d/.test(tokens[saidAt - 1]) ? +tokens[saidAt - 1] : NUM[tokens[saidAt - 1]];
@@ -108,18 +110,29 @@ function parse(text, ctx) {
     if (mode === 'rem') { out.removed[h.id] = q || 0; return; }
     if (mode === 'from') { out.swapFrom.push({ id: h.id, qty: q || 0, kind: h.kind }); return; }
     if (spread && h === totalOf[0]) q = null;
-    if (mode === 'to' && q == null) { const f = out.swapFrom.find((x) => x.kind === h.kind); if (f) { out.swapTo = { id: h.id, kind: h.kind, qty: f.qty }; return; } }
-    if (q == null) q = 1;
+    if (mode === 'to' && q == null) { const f = out.swapFrom.find((x) => x.kind === h.kind); if (f) { out.swapTo = { id: h.id, kind: h.kind, qty: f.qty }; return; }
+      out.swapTo = { id: h.id, kind: h.kind, qty: 0, any: true }; return; }
+    if (q == null) { q = 1; bare.push(h); }
     if (h.kind === 'dish') { out.items[h.id] = (out.items[h.id] || 0) + q; dishHits.push(h); }
     else out.drinks[h.id] = (out.drinks[h.id] || 0) + q;
   });
+  // corrigindo: "errei, e omelete", "o suco e de manga", "manga em vez de goiaba"
+  out.fix = /\b(na verdade|errei|me enganei|enganei|corrig\w*|corrij\w*|digo|quis dizer|era pra ser|em vez|ao inves|no lugar)\b|\bsuco (e|eh|era|seria|vai ser) (de )?(goiaba|manga)\b|\bsabor\b/.test(n);
+  out.edits = false;
+  if (out.fix && bare.length === 1 && !out.swapTo && !/\bmais\b|\btambem\b/.test(n)) {
+    const h = bare[0], f = out.swapFrom.find((x) => x.kind === h.kind), box = h.kind === 'dish' ? out.items : out.drinks;
+    if (out.swapFrom.length ? f : Object.keys(out.items).length + Object.keys(out.drinks).length === 1) { delete box[h.id]; out.swapTo = { id: h.id, kind: h.kind, qty: f ? f.qty : 0, any: !f }; }
+  }
   if (spread) out.said = said;
   const ob = n.match(/\bsem (?!troco|taxa|pressa|problema|entrega|suco|nada|querer|demora|internet|dinheiro|pix|duvida)(?:o |a )?[a-z]{3,}(?: (?:e|nem) (?:sem )?(?!troco|pix|\d)[a-z]{4,}(?= |$))?/g);
   if (ob) out.obs = ob.join(', ');
   // "suco" sem sabor
   const sucoIdx = tokens.findIndex((t) => t === 'suco' || t === 'sucos' || t === 'jugo' || t === 'jugos');
   const drinkOp = merged.some((h) => h.kind === 'drink'), noJuice = sucoIdx >= 0 && (md[sucoIdx] === 'rem' || tokens[sucoIdx - 1] === 'sem');
-  if (noJuice && !drinkOp) out.removed.__suco = 0;
+  // "troca o sabor", "muda o suco": falta dizer qual
+  if (!drinkOp && !Object.keys(out.items).length && !noJuice && ((sucoIdx >= 0 && md[sucoIdx] === 'from') || (/\bsabor\b/.test(n) && (out.fix || md.includes('from')) && /troc|mud|alter|errei|errad/.test(n)))) out.flavorSwap = true;
+  if (out.flavorSwap) { /* pergunta o sabor */ }
+  else if (noJuice && !drinkOp) out.removed.__suco = 0;
   else if (sucoIdx >= 0 && !drinkOp) { out.drinks.__any = qtyFor(tokens, sucoIdx) || 1; }
   out.ambiguous = ambiguous.map((a) => ({ word: a.word, options: a.options, qty: qtyFor(tokens, a.pos) || 1 }));
   // "3 marmitas" sem prato
@@ -132,14 +145,14 @@ function parse(text, ctx) {
   if (/\b(retirar|retiro|retirada|busco|buscar|balcao|vou ai|vou buscar|pego ai|pegar|recoger|recojo|paso a buscar|voy a buscar|mostrador|voy para alla)\b/.test(n)) out.delivery = false;
   if (/\bpix\b/.test(n)) out.pay = 'pix';
   if (/\b(dinheiro|especie|cash|em maos|efectivo|plata)\b/.test(n)) out.pay = 'dinheiro';
-  if (/\b(cartao|credito|debito|tarjeta)\b/.test(n)) out.card = true;
+  if (/\b(cartao|credito|debito|tarjeta|vr|ticket|alelo|sodexo|vale refeicao|vale alimentacao|picpay|maquininha)\b/.test(n)) out.card = true;
   let m = n.match(/(?:troco|cambio|vuelto) (?:para|pra|p|de)? ?(?:rs )?(\d{1,3})/) || n.match(/(?:nota de|de) (?:rs )?(\d{2,3}) ?(?:reais)? ?(?:de troco)?/);
   if (/\b(sem troco|nao precisa de troco|nao preciso de troco|certinho|exato|trocado|sin cambio|sin vuelto|sin troco|justo)\b/.test(n)) out.change = 0;
   else if (/troco|cambio|vuelto/.test(n) && m) out.change = +m[1] * 100;
   else if (m && out.pay === 'dinheiro' && /troco|cambio|vuelto/.test(n)) out.change = +m[1] * 100;
 
   // endereco (usa o texto original para manter numeros e acentos)
-  const am = raw.match(/\b(?:rua|r\.|avenida|av\.?|travessa|tv\.|alameda|estrada|largo|pra[cç]a|beco|viela|calle)\s[^\n;]{3,120}/i) || raw.match(/(?:endere[cç]o|direcci[oó]n)[:\s]+([^\n;]{5,140})/i);
+  const am = raw.match(/\b(?:rua|r\.|avenida|av\.?|travessa|tv\.|alameda|estrada|largo|pra[cç]a|beco|viela|calle)\s[^\n;]{3,120}/i) || raw.match(/(?:endere[cç]o|direcci[oó]n)[:\s]+(?!(?:de|do|da) (?:voc|vc|loja|restaurante|ustedes)|errad|nov|por favor|para|pra)([^\n;?]{5,140})(?!\?)$/im);
   if (am) out.address = (am[1] || am[0]).trim().split(/[,;.]?\s+(?:pago|paga|pagar|pagamento|no pix|em dinheiro|no dinheiro|pix|dinheiro|sem troco|troco)\b/i)[0].replace(/[\s,.;]+(pix|dinheiro|entrega|sem troco|troco.*)$/i, '').replace(/[\s,.;]+$/, '').trim();
 
   const nm = raw.match(/(?:meu nome [eé]|me chamo|sou (?:o|a)|aqui [eé] (?:o|a)|mi nombre es|me llamo|soy)\s+([A-Za-zÀ-ÿ]{2,20})/i);
@@ -158,9 +171,17 @@ function parse(text, ctx) {
   out.wantsHuman = /\b(atendente|humano|pessoa|alguem|gerente|dono|dona|reclamacao|reclamar|ligar|falar com|persona|asesor|ayuda|hablar con|alguien|queja)\b/.test(n);
   out.greeting = /^(hola+|buenas|buen dia|buenos dias|buenas tardes|buenas noches|oi+|ola+|opa|bom dia|boa tarde|boa noite|e ai|eai|hey|hello|salve)\b/.test(n);
   out.menu = /\b(cardapio|menu|que tem|o que tem|tem o que|opcoes|hoje|que hay|hay hoy|carta|hoy)\b/.test(n);
-  out.status = /\b(cade|status|onde esta|demora|ja saiu|meu pedido|quanto tempo|donde esta|cuanto demora|mi pedido|cuanto tarda)\b/.test(n);
+  out.status = /\b(cade|status|onde esta|demora|ja saiu|meu pedido|quanto tempo|vai demorar|donde esta|cuanto demora|mi pedido|cuanto tarda)\b/.test(n);
   out.es = /\b(quiero|quisiera|queria un|hola|gracias|pollo|jugo|efectivo|domicilio|recoger|por favor|cuanto|buenas|calle|papa|huevo|frijol|guayaba|mango|tortilla|necesito|almuerzo|almuerzos|pedido para|cambio|si)\b/.test(n) && !/\b(voce|obrigado|obrigada|quero|marmita|dinheiro|entrega na)\b/.test(n);
-  out.edits = Object.keys(out.removed).length + out.swapFrom.length > 0;
+  out.edits = Object.keys(out.removed).length + out.swapFrom.length > 0 || !!out.swapTo || !!out.flavorSwap;
+  // horario pedido vai como observacao: "para 12h30", "pra meio dia"
+  const hr = raw.match(/\b(?:para|pra|às|as|ás|lá pelas|por volta das?)\s+(?:as |às )?(\d{1,2})\s*(?:h(?:s|rs|oras?)?\s*(\d{2})?|:(\d{2}))(?![\w])/i), md2 = /\b(?:pra|para|ao|por volta do) meio dia\b/.test(n);
+  if (hr || md2) { const t = hr ? 'para ' + hr[1] + 'h' + (hr[2] || hr[3] || '') : 'para meio-dia'; out.obs = (out.obs ? out.obs + ', ' : '') + t; }
+  // pergunta, nao pedido: "tem suco?", "quanto e o frango?"
+  out.question = (/\?\s*$/.test(raw.trim()) || /^(tem|voces tem|vcs tem|ainda tem|hoje tem|quanto|qual|quais|que sabor|sabores)\b/.test(n)) && /\b(tem|quanto|qual|quais|que|sabor|sabores|vem|valor|preco|sobrou|acabou|hay|cuanto)\b/.test(n) && !/\b(quero|queria|manda|me ve|vou querer|pode ser|\d+)\b/.test(n);
+  out.otherDay = /\b(amanha|depois de amanha|semana que vem|proxima semana|segunda feira|terca feira|quarta feira|quinta feira|sexta feira|manana)\b/.test(n) && !/\bobrigad|ate amanha\b/.test(n);
+  out.special = /\b(fiado|pago depois|pagar depois|pendura|desconto|encomenda|evento|metade|meio a meio|dividir o pagamento|orcamento|nota fiscal)\b/.test(n);
+  out.sameAddr = /\b(mesmo (endereco|lugar|local)|endereco de sempre|de sempre|misma direccion)\b/.test(n);
   out.hasOrderData = Object.keys(out.items).length + Object.keys(out.drinks).length + out.unassigned + out.ambiguous.length > 0;
   return out;
 }
@@ -177,6 +198,8 @@ function apply(cart, p) {
     if (b) { if (had > q) b[f.id] -= q; else delete b[f.id]; }
     if (p.swapTo && p.swapTo.kind === f.kind) { const t = f.kind === 'dish' ? I : D; t[p.swapTo.id] = (t[p.swapTo.id] || 0) + (q || f.qty || 1); }
   });
+  if (p.swapTo && p.swapTo.any) { const t = p.swapTo.kind === 'dish' ? I : D, ks = Object.keys(t).filter((k) => k !== '__any'); // so um prato/suco no pedido: troca todos
+    if (ks.length === 1) { const q = t[ks[0]]; delete t[ks[0]]; t[p.swapTo.id] = q; } else if (!ks.length) t[p.swapTo.id] = 1; else if (!(p.swapTo.id in t)) cart.which = p.swapTo; }
   if (p.only && Object.keys(p.items).length && !p.edits) Object.keys(I).forEach((k) => delete I[k]);
   const put = (b, k, v) => { b[k] = p.more && !p.only ? (b[k] || 0) + v : v; };
   Object.entries(p.items).forEach(([k, v]) => put(I, k, v));

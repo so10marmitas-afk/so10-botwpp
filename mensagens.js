@@ -34,6 +34,7 @@ function makeHandler(deps) {
     if (await api.withStaff(b.phone)) { bot.forget(b.phone); return; } // equipe assumiu: esquece o pedido pela metade, para nao duplicar
     const res = await bot.onMessage({ phone: b.phone, name: b.name, text: b.text, kind: b.kind });
     if (res.order) await safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'Pedido #' + res.order.number + ' criado pelo robô', meta: { order: res.order.number } }));
+    if (res.amended) await safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'Pedido #' + res.amended.number + ' alterado pelo robô: ' + res.change, meta: { order: res.amended.number } }));
     for (const r of res.replies) { await deps.send(b.jid, r, mine); await safe(api.log({ phone: b.phone, dir: 'bot', kind: 'text', text: r })); }
     if (deps.saved) deps.saved();
   }

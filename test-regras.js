@@ -9,7 +9,7 @@ let fails = 0; const ok = (c, m, x) => { if (!c) { fails++; console.log('FALHOU'
 function rig() {
   const x = { t: 1e12, orders: [], hand: [], n: 10 };
   x.bot = makeBot({ now: () => x.t, menu: async () => ({ open: true, dishes, drinks, sold: {}, pixKey: '1' }), handoff: async (h) => x.hand.push(h.reason), lastOrder: async () => x.orders.at(-1) || null,
-    createOrder: async (p) => { const o = { number: ++x.n, created_at: new Date(x.t).toISOString(), status: 'novo', order_items: p.items.map((i) => ({ name: nameOf(i.id), qty: i.qty })), p }; x.orders.push(o); return { number: o.number, total_cents: 1000, fee_pending: false }; } });
+    createOrder: async (p) => { const o = { number: ++x.n, created_at: new Date(x.t).toISOString(), status: 'novo', pay_method: p.pay_method, is_delivery: p.is_delivery, address: p.address, order_items: p.items.map((i) => ({ name: nameOf(i.id), qty: i.qty })), p }; x.orders.push(o); return { number: o.number, total_cents: 1000, fee_pending: false }; } });
   x.say = async (t, o = {}) => { x.t += (o.min || 0.2) * 60e3; return ((await x.bot.onMessage({ phone: '11911112222', name: 'Ana', text: t, ...o })).replies[0]) || ''; };
   x.items = () => Object.fromEntries((x.orders.at(-1) || { p: { items: [] } }).p.items.map((i) => [i.id, i.qty]));
   return x;
@@ -44,9 +44,6 @@ const P = (t) => parse(t, { dishes, drinks });
   // duplicado
   x = rig(); await x.say(B); await x.say('sim'); r = await x.say('sim'); ok(x.orders.length === 1 && !r, 'SIM duas vezes: um pedido', r); r = await x.say('obrigado'); ok(/Por nada/.test(r), 'obrigado');
   r = await x.say(B); ok(/pedido igual/.test(r) && /#11/.test(r) && x.orders.length === 1, 'mesmo pedido de novo: pergunta', r); r = await x.say('não'); ok(/só o pedido \*#11/.test(r), 'foi repetido: fica um'); await x.say('sim'); ok(x.orders.length === 1, 'nada criado');
-  await x.say(B); r = await x.say('outro'); ok(/Confere/.test(r), 'quer outro: mostra resumo', r); await x.say('sim'); ok(x.orders.length === 2, 'outro igual confirmado = 2 pedidos');
-  x = rig(); await x.say(B); await x.say('sim'); r = await x.say('ah, mais um suco de manga'); ok(/JUNTAR/.test(r), 'item depois do pedido: junta ou novo?', r); r = await x.say('junta'); ok(x.orders.length === 1 && /JUNTAR no pedido #11: 1x Suco de manga/.test(x.hand[0]), 'junta: equipe recebe', x.hand);
-  x = rig(); await x.say(B); await x.say('sim'); await x.say('1 omelete'); r = await x.say('pedido novo'); ok(/entrega/.test(r), 'novo: segue o pedido', r); await x.say('retirar pix'); await x.say('sim'); ok(x.orders.length === 2, 'segundo pedido criado');
   x = rig(); await x.say(B); await x.say('sim'); r = await x.say('cancela'); ok(/CANCELAR o pedido #11/.test(x.hand[0]) && /equipe/.test(r), 'cancelar depois de mandar: chama a equipe', x.hand);
   x = rig(); await x.say(B); await x.say('sim'); r = await x.say('', { kind: 'image' }); ok(/#11/.test(r) && !/quer pedir/.test(r), 'comprovante depois do pedido: nao pede para pedir de novo', r); r = await x.say('ja paguei'); ok(/#11/.test(r), 'ja paguei cita o pedido', r);
   x = rig(); await x.say(B); x.orders.push({ number: 50, status: 'novo', created_at: new Date(x.t).toISOString(), order_items: [{ name: 'Frango ao molho', qty: 2 }] }); r = await x.say('sim'); ok(/pedido igual/.test(r) && x.orders.length === 1, 'fez pelo site no meio: nao duplica', r);

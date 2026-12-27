@@ -48,6 +48,8 @@ async function menu() {
 }
 const createOrder = async (p) => { cache.at = 0; return rest('rpc/create_order', { method: 'POST', body: JSON.stringify({ p }) }); };
 const lastOrder = async (phone) => (await rest(`orders?phone=eq.${phone}&day=eq.${today()}&status=neq.cancelado&select=*,order_items(name,qty)&order=created_at.desc&limit=1`))[0] || null;
+const amendOrder = async (p) => { cache.at = 0; return rest('rpc/amend_order', { method: 'POST', body: JSON.stringify({ p }) }); };
+const lastAddress = async (phone) => { const r = await rest(`customers?phone=eq.${phone}&select=address`); return r && r[0] ? r[0].address : null; };
 const handoff = async ({ phone, name, reason, text }) => rest('handoffs', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ phone, name: name || null, reason, last_text: (text || '').slice(0, 500) }) });
 const log = async (row) => rest('bot_log', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(row) });
 const toNotify = async () => rest(`orders?day=eq.${today()}&channel=eq.whatsapp&phone=not.is.null&status=neq.cancelado&select=id,number,phone,status,paid,pay_method,is_delivery,fee_pending,total_cents,delivery_fee_cents,wa_notified`);
@@ -71,4 +73,4 @@ const claimPrint = async (id) => ((await rest(`orders?id=eq.${id}&printed_at=is.
 const unclaimPrint = async (id) => rest(`orders?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ printed_at: null }) });
 // a equipe assumiu a conversa (ou lancou o pedido por ela) nas ultimas 2 horas?
 const withStaff = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=meta&order=id.desc&limit=1`); return !!(r && r[0] && r[0].meta.by === 'equipe'); };
-module.exports = { withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+module.exports = { amendOrder, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };

@@ -21,6 +21,7 @@ const SEP = '-'.repeat(COLS);
 function lines(o) {
   const L = [], add = (t, x = {}) => L.push({ t, ...x });
   add('PEDIDO #' + o.number, { size: 2, bold: true, center: true });
+  if (o.amended_at) { add('ALTERADO ' + hhmm(o.amended_at), { size: 2, bold: true, center: true }); add('JOGUE FORA A ANTERIOR', { bold: true, center: true }); String(o.amend_note || '').split('; ').filter(Boolean).forEach((n) => wrap(n).forEach((t) => add(t, { size: 1, bold: true }))); add(SEP); }
   add(hhmm(o.created_at) + ' - ' + (CHAN[o.channel] || plain(o.channel)), { center: true });
   add(SEP);
   (o.order_items || []).forEach((i) => wrap(i.qty + 'x ' + i.name).forEach((t) => add(t, { size: 1, bold: true })));
