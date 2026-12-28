@@ -41,7 +41,7 @@ r = P('Meu nome é João, 1 omelete'); eq([r.name,r.items],['João',{omelete:1}]
   x=await say('1 omelete retirar pix'); x=await say('na verdade quero mais 1 calabresa'); eq(/Posso mandar/.test(x.replies[0]) && /1x Calabresa/.test(x.replies[0]),true,'acrescenta item');
   x=await say('cancelar'); eq(/cancelado/.test(x.replies[0]),true,'cancela');
   console.log('\n--- áudio e atendente');
-  x=await say('',{kind:'audio'}); eq(/escrever/.test(x.replies[0])&&x.handoff==null,true,'1º áudio: pede para escrever'); x=await say('',{kind:'audio'}); eq(x.handoff!=null,true,'2º áudio vai para humano'); x=await say('oi'); eq(x.replies.length,0,'bot fica mudo 2h');
+  x=await say('',{kind:'audio'}); eq(/Escreve pra mim/.test(x.replies[0])&&x.handoff==null,true,'1º áudio: pede para escrever'); now+=30e3; x=await say('',{kind:'audio'}); eq(x.handoff!=null,true,'2º áudio vai para humano'); x=await say('oi'); eq(x.replies.length,0,'bot fica mudo 2h');
   now+=3*3600e3; x=await say('oi'); eq(x.replies.length>0,true,'volta depois de 2h');
   x=await say('quero falar com uma pessoa'); eq(x.handoff,'Cliente pediu atendente','pedido de atendente');
   now+=3*3600e3; console.log('\n--- pedido grande'); x=await say('15 frango assado entrega Rua A 10 pix'); eq(/grande/i.test(x.replies[0]),true,'15+ vai para humano');

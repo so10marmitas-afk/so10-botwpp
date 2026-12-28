@@ -22,7 +22,7 @@ async function run(fala) {
     if (f.aprova !== undefined) { x.chat.push(['nota', f.aprova ? 'a cozinha tocou em Aprovar' : 'a cozinha tocou em Não dá']); x.last = kitchen(f.aprova); x.chat.push(['robo', x.last]); continue; }
     if (f.pago) { x.orders.at(-1).paid = true; x.chat.push(['nota', 'a equipe confirmou o Pix']); continue; }
     const kind = f.figurinha ? 'figurinha' : f.localizacao ? 'localizacao' : f.foto ? 'image' : f.audio ? 'audio' : 'text';
-    x.t += 20e3; const h0 = x.hand.length, r = await bot.onMessage({ phone: '11911112222', name: 'Ana', text: kind === 'text' ? f : '', kind });
+    x.t += f.logo ? 5e3 : 20e3; const h0 = x.hand.length, r = await bot.onMessage({ phone: '11911112222', name: 'Ana', text: kind === 'text' ? f : '', kind });
     x.chat.push(['cliente', kind === 'text' ? f : { figurinha: '[figurinha]', localizacao: '[localização]', image: '[foto do comprovante]', audio: '[áudio]' }[kind]]);
     x.last = r.replies[0] || ''; r.replies.forEach((t) => x.chat.push(['robo', t])); x.hand.slice(h0).forEach((h) => x.chat.push(['equipe', h]));
   }

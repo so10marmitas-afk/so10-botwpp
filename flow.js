@@ -246,11 +246,12 @@ function makeBot(deps) {
     if (kind === 'figurinha' || (kind === 'text' && text.trim() && !/[\p{L}\p{N}?]|\u{1F44D}|\u{1F44C}|\u2705/u.test(text))) return { replies: [] }; // so emoji
     if (kind === 'localizacao') return { replies: [L(s, 'Recebi a localização 📍 Me escreve também a *rua, número e bairro*, pra gente não errar.', 'Recibí la ubicación 📍 Escríbeme también la *calle, número y barrio*, para que salga bien.')] };
     if (kind !== 'text') { // audio e video: primeiro pede para escrever; se insistir, chama uma pessoa
-      s.audio = (s.audio || 0) + 1; const what = kind === 'audio' ? 'áudio' : kind;
+      if (s.audio && now - (s.audioAt || 0) < 20e3) return { replies: [] }; // varios audios de uma vez: ele ainda nem leu o pedido para escrever
+      s.audioAt = now; s.audio = (s.audio || 0) + 1; const what = kind === 'audio' ? 'áudio' : kind;
       if (s.audio >= 2) return hand('Mensagem de ' + what, L(s, 'Tudo bem! Chamei uma pessoa da equipe para te ouvir. Ela responde por aqui. 🙏', '¡Está bien! Llamé a una persona del equipo para escucharte. Responde por aquí. 🙏'));
       const mm = await deps.menu(), on = s.step !== 'idle' && mm.open;
-      if (!mm.open) return { replies: [L(s, `🤖 Sou um robô e ainda não entendo ${what}. `, '🤖 Soy un robot y no puedo escuchar audios. ') + closedText(mm, s)] };
-      return { replies: [L(s, `🤖 Sou um robô e ainda não entendo ${what}. Pode escrever pra mim?\n\n`, '🤖 Soy un robot y no puedo escuchar audios. ¿Puedes escribirlo, por favor?\n\n') + (on ? ask(mm, s) : HOWTO(s)) + '\n\n' + PERSON(s)] };
+      if (!mm.open) return { replies: [L(s, `🤖 Sou um robô e só entendo mensagem *escrita*. `, '🤖 Soy un robot y no puedo escuchar audios. ') + closedText(mm, s)] };
+      return { replies: [L(s, `🤖 Sou um robô e só entendo mensagem *escrita*. Escreve pra mim, por favor?\n\n`, '🤖 Soy un robot y no puedo escuchar audios. ¿Puedes escribirlo, por favor?\n\n') + (on ? ask(mm, s) : HOWTO(s))] };
     }
     const m = await deps.menu();
     if (muted) { const d = info(m, s, text, parse(text, { dishes: cardOf(m), drinks: m.drinks, extras: m.extras })); return { replies: d && d.say && !d.team && !d.full && !d.fech ? [d.say] : [] }; }
