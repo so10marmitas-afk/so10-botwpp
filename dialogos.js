@@ -47,6 +47,9 @@ module.exports = [
   ['aberta', ['tem milho?'], [], { equipe: true }], ['aberta', ['manda 2 frango'], [/receber/]], ['aberta', ['quanto tempo demora?'], [/./]],
   ['fechada', ['oi', 'meu pedido veio errado e ninguém me responde'], [/equipe/]],
   // taxa de entrega
-  ['aberta', ['quanto é a entrega pra rua Voluntários 200'], [/antes de você pagar/]], ['aberta', ['2 omelete na rua Voluntários 200', 'qual vai ser a taxa?'], [/antes de você pagar/, /pagar\?/]], ['aberta', ['2 frango', 'entrega', 'quanto fica o frete?'], [/antes de você pagar/, /endereço/]],
-  ['aberta', ['quanto fica 2 frango com entrega na rua Voluntários 200?'], [/20,00/, /pagar/]], ['aberta', ['vcs entregam no Tremembé? qual a taxa?'], [/na região/]], ['fechada', ['qual a taxa de entrega?'], [/R\$ 2 a R\$ 5/]], ['aberta', ['a taxa é cara'], [/./]]
+  ['aberta', ['quanto é a entrega pra rua Voluntários 200'], [/longe/]], ['aberta', ['2 omelete na rua Voluntários 200', 'qual vai ser a taxa?'], [/longe/, /pagar\?/]], ['aberta', ['2 frango', 'entrega', 'quanto fica o frete?'], [/antes de você pagar/, /endereço/]],
+  ['aberta', ['quanto fica 2 frango com entrega na rua Voluntários 200?'], [/20,00/, /pagar/]], ['aberta', ['vcs entregam no Tremembé? qual a taxa?'], [/na região/]], ['fechada', ['qual a taxa de entrega?'], [/R\$ 2 a R\$ 5/]], ['aberta', ['a taxa é cara'], [/./]],
+  // taxa pelo mapa
+  ['aberta', ['2 frango', 'Ali na Dário Ribeiro 564', 'pix'], [/cerca de R\$ 4/]], ['aberta', ['quanto é a entrega pra Dário Ribeiro 564?'], [/R\$ 4/]], ['aberta', ['2 frango', 'entrega', 'Dário Ribeiro 564', 'qual a taxa?'], [/R\$ 4/, /pagar\?/]],
+  ['aberta', ['2 frango na rua Voluntários da Pátria 200', 'pix'], [/parece longe/]], ['aberta', ['2 frango na rua Inventada Demais 33', 'pix'], [/R\$ 2 a R\$ 5/]], ['fechada', ['oi', 'entrega na Dário Ribeiro 564?'], [/R\$ 4/]]
 ];
