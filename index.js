@@ -30,6 +30,7 @@ async function send(jid, text, mine, staff, img) { // staff: a equipe escreveu n
 }
 const divulga = require('./divulga')({ ler: () => readJ('clientes.json', null), gravar: (d) => writeJ('clientes.json', d), pronto: () => ready, texto: (m) => textOf(B.normalizeMessageContent(m.message) || {}), bloqueado: (f) => api.isBlocked(f), falouHoje: (f) => api.falouHoje(f), numero: async (lid) => { const pn = await sock.signalRepository.lidMapping.getPNForLID(lid).catch(() => null); return pn ? B.jidNormalizedUser(pn) : null; }, enviar: (jid, t, img) => send(jid, t, H.mine, true, img) });
 setInterval(() => divulga.passo().catch((e) => console.error('divulgacao', e.message)), 3000);
+const envia = require('./envia')({ api }); setInterval(() => { if (!waiting) envia.passo().catch((e) => console.error('envio sozinho', e.message)); }, 20000);
 const H = makeHandler({
   divulga,
   api, bot, ensaio: require('./ensaio')(api), active, stat, wait: 6000, now: Date.now, send,
@@ -127,7 +128,7 @@ async function pump() {
 // sinal de vida para as etiquetas do topo das telas
 async function beat() {
   if (!waiting) { const h = await api.setting('bot_heartbeat').catch(() => null); stat.dois = otherRobot(h); }
-  if (!waiting) api.heartbeat({ id: ID, two: !!stat.dois, ver: stat.versao, upd: stat.atualizacao, at: new Date().toISOString(), connected: ready, observe: !active(), recv: stat.recebidas, unread: stat.ilegiveis, last_recv: stat.ultima, err: stat.erro, where: WIN ? 'pc' : 'servidor', v: 2 }).catch((e) => { stat.banco = e.message; });
+  if (!waiting) api.heartbeat({ id: ID, two: !!stat.dois, ver: stat.versao, upd: stat.atualizacao, at: new Date().toISOString(), connected: ready, observe: !active(), envia: 1, recv: stat.recebidas, unread: stat.ilegiveis, last_recv: stat.ultima, err: stat.erro, where: WIN ? 'pc' : 'servidor', v: 2 }).catch((e) => { stat.banco = e.message; });
   if (PRINT) api.printBeat({ at: new Date().toISOString(), ok: !!stat.impressora && !stat.erroImpressao && !cfg.pausar, printer: stat.impressora, err: stat.erroImpressao }).catch(() => {});
 }
 
