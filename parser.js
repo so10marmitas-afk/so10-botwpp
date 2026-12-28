@@ -39,6 +39,8 @@ function corrige(tokens, dishes) {
 
 // acha mencoes: devolve [{pos, len, kind, id}]
 function findMentions(tokens, dishes) {
+  { const kn = new Set(dishes.flatMap((d) => { const k = dishKeys(d); return [...k.toks, ...k.al]; })); // "tres carnes moidas" = carne moida; "um melete" = omelete
+    tokens = tokens.map((t) => (!kn.has(t) && t.length > 4 && t.endsWith('s') && kn.has(t.slice(0, -1)) ? t.slice(0, -1) : /^(?:a|o|al)?m[ei]letes?$/.test(t) && kn.has('omelete') ? 'omelete' : t)); }
   tokens = corrige(tokens, dishes);
   const hits = [];
   const keys = dishes.map((d) => ({ d, k: dishKeys(d) }));

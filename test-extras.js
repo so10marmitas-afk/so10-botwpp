@@ -1,4 +1,5 @@
 'use strict';
+const P = require('./parser');
 // adicionais com preco, suco que acabou e observacoes que chegam na cozinha
 const { makeBot } = require('./flow'), R = require('./rascunho'), C = require('./comanda');
 let bad = 0; const eq = (n, a, b) => { const o = JSON.stringify(a) === JSON.stringify(b); if (!o) bad++; console.log(o ? 'ok  ' : 'FALHOU', n, o ? '' : JSON.stringify(a) + ' esperado ' + JSON.stringify(b)); };
@@ -31,6 +32,7 @@ async function fala(msgs, o = {}) {
   x = await fala(['1 frango com mistura extra'], { ex: L3 }); eq('mistura extra nao vende', /a gente não faz\. De adicional temos: \*Ovo\* R\$ 2, \*Linguiça\* R\$ 2, \*Omelete\* R\$ 5/.test(x.r) && /1x Frango/.test(x.r), true);
   x = await fala(['tem mistura extra?'], { ex: L3 }); eq('pergunta mistura extra', /a gente não faz/.test(x.r) && !x.hand.length, true); x = await fala(['quanto é o adicional de ovo?'], { ex: L3 }); eq('pergunta o ovo', /Ovo\* sai por \*R\$ 2/.test(x.r), true);
   x = await fala(['tem adicional?'], { ex: L3 }); eq('quais adicionais', /De adicional temos/.test(x.r), true);
+  for (const [t, q] of [['manda três carnes moídas', 3], ['2 carnes moidas', 2], ['pode ser um melete', 1], ['duas toscanas assadas', 2], ['3 calabresas aceboladas', 3], ['2 omeletes', 2], ['2 frangos assados', 2]]) { const v = Object.values(P.parse(t, { dishes: [['carne-moida-batata', 'Carne moída com batata'], ['frango-assado', 'Frango assado'], ['toscana-assada', 'Toscana assada'], ['omelete', 'Omelete'], ['calabresa-acebolada', 'Calabresa acebolada']].map(([slug, name]) => ({ slug, name })), drinks: [] }).items); eq('plural: ' + t, v, [q]); }
   let i = 0; const M = (l) => l.map(([dir, text, kind]) => ({ id: ++i, dir, text, kind: kind || 'text', at: new Date(Date.now() - 6e5 + i * 1e3).toISOString() })), ctx = (e) => ({ dishes: D, drinks: K, pix: '11926680866', extras: e });
   const conv = [['in', '1 frango com mistura extra, sem farofa'], ['in', 'vou buscar'], ['human', '11926680866'], ['human', '15'], ['in', '', 'image']]; let f = R.build(M(conv), ctx(EX));
   eq('rascunho fecha com adicional', [f.ready, f.auto, f.ext, f.obs], [true, true, { 'mistura-extra': 1 }, 'sem farofa']); eq('pedido do rascunho', R.order(f, '1').extras, [{ id: 'mistura-extra', qty: 1 }]);
