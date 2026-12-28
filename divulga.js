@@ -1,6 +1,6 @@
 'use strict';
 // Divulgacao aos poucos para quem ja conversou com a loja. A lista vem do historico do WhatsApp e fica so neste computador.
-// Travas: so um envio por pessoa a cada 7 dias, 100 por dia, das 9h as 13h, intervalo variado, para sozinho se 3 pessoas pedirem para sair.
+// Travas: so um envio por pessoa a cada 7 dias, 100 por dia, das 9h as 14h, intervalo variado, para sozinho se 3 pessoas pedirem para sair.
 const DIA = 24 * 3600e3, MAX_DIA = 100, SEMANA = 7 * DIA, RECENTE = 90 * DIA;
 const nt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const fone = (j) => { const m = /^(\d+)(?::\d+)?@s\.whatsapp\.net$/.exec(j || ''); return m ? m[1].replace(/^55(?=\d{10,11}$)/, '') : null; };
@@ -35,7 +35,7 @@ module.exports = function (deps) {
   const estado = () => ({ hist: d.hist, lista: lista(), rodando: d.rodando, faltam: d.fila.length, hoje: hoje(), max: MAX_DIA, prox: d.prox, motivo: d.motivo, agora: now(), img: d.img && imagem() ? d.img.em : 0 });
   function comecar({ ids, textos }) {
     const t = (textos || []).map((x) => String(x).trim().slice(0, 600)).filter(Boolean), h = hora(now());
-    if (d.rodando) throw new Error('Já está enviando.'); if (!t.length) throw new Error('Escreva a mensagem.'); if (h < 9 || h >= 13) throw new Error('Só dá para enviar das 9h às 13h.');
+    if (d.rodando) throw new Error('Já está enviando.'); if (!t.length) throw new Error('Escreva a mensagem.'); if (h < 9 || h >= 14) throw new Error('Só dá para enviar das 9h às 14h.');
     const f = [...new Set(ids || [])].filter((k) => Object.hasOwn(d.c, k) && pode(d.c[k])).slice(0, MAX_DIA - hoje()); if (!f.length) throw new Error(hoje() >= MAX_DIA ? 'Já foram as ' + MAX_DIA + ' de hoje.' : 'Escolha pelo menos um cliente.');
     Object.assign(d, { fila: f, textos: t, rodando: true, prox: now() + 3000, saiu: 0, erros: 0, motivo: '', n: 0, comImg: !!imagem() }); grava(); return f.length;
   }
@@ -53,7 +53,7 @@ module.exports = function (deps) {
     if (sujo && !d.rodando) grava();
     if (!d.rodando || ocupado || now() < d.prox || !deps.pronto()) return; ocupado = true;
     try {
-      if (hora(now()) >= 13 || hora(now()) < 9) return parar('Parou às 13h.'); if (hoje() >= MAX_DIA) return parar('Chegou no limite de ' + MAX_DIA + ' por dia.');
+      if (hora(now()) >= 14 || hora(now()) < 9) return parar('Parou às 14h.'); if (hoje() >= MAX_DIA) return parar('Chegou no limite de ' + MAX_DIA + ' por dia.');
       let k; while ((k = d.fila.shift()) && !(d.c[k] && pode(d.c[k]))); // conversou hoje enquanto esperava: pula
       if (!k) return parar('Terminou.');
       const c = d.c[k]; let bl; try { bl = await deps.bloqueado(k); } catch (e) { d.fila.unshift(k); d.prox = now() + 30e3; return; } // sem internet: espera
@@ -76,7 +76,7 @@ module.exports.PAGINA = `<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"
 *{box-sizing:border-box}body{margin:0;background:#fff8e1;color:#1f1a12;font:17px/1.45 "Segoe UI",Arial,sans-serif}header{background:#d61f26;color:#ffd60a;padding:14px 24px;font-size:26px;font-weight:800;border-bottom:4px solid #ffd60a;display:flex;justify-content:space-between;align-items:center}header a{color:#fff;font-size:16px;font-weight:400}
 main{max-width:1000px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;align-items:start}section{background:#fff;border:1px solid #e6d9a8;border-radius:14px;padding:18px}h2{margin:0 0 8px;color:#b3141a;font-size:21px}button{font:inherit;padding:11px 16px;border-radius:10px;border:1px solid #c9a400;background:#ffd60a;font-weight:700;cursor:pointer}button:disabled{opacity:.5}
 .big{width:100%;font-size:20px;padding:15px}.sec{background:#fff;font-weight:400;padding:6px 10px;font-size:15px}textarea{width:100%;font:inherit;border:1px solid #c9b98a;border-radius:10px;padding:10px;margin:6px 0;min-height:104px}#l{max-height:520px;overflow:auto;margin-top:10px}.p{display:flex;gap:10px;align-items:center;border-top:1px solid #efe5c0;padding:8px 2px}.p label{flex:1;display:flex;gap:10px;align-items:center;min-width:0;cursor:pointer}.p input{width:22px;height:22px;flex:none}.p span{overflow:hidden;text-overflow:ellipsis}#im{display:block;max-width:220px;max-height:280px;border-radius:10px;margin:10px 0}[hidden]{display:none!important}small{color:#5d5444}.s{font-weight:700}</style>
-<header>Divulgar<a href="/">Voltar</a></header><main><section><h2>1. Clientes</h2><div id="b"></div><div id="t"></div><div id="l"></div></section><section><h2>2. Mensagem</h2><small>Uma das três é sorteada para cada cliente. [nome] vira o nome da pessoa.</small><textarea aria-label="Mensagem 1"></textarea><textarea aria-label="Mensagem 2"></textarea><textarea aria-label="Mensagem 3"></textarea><h2>3. Imagem</h2><small>Opcional. Vai junto com o texto e vale só para hoje.</small><input type="file" id="f" accept="image/*" hidden><img id="im" alt="Imagem que vai junto" hidden><p><button class="sec" id="fb">Escolher imagem</button> <button class="sec" id="fx" hidden>Tirar</button></p><h2>4. Enviar</h2><p class="s" id="st" role="status"></p><button class="big" id="go">Começar</button><p><small>Manda uma por vez, em intervalos variados: mais ou menos 5 a cada 5 minutos. No máximo 100 por dia, das 9h às 13h. Quem já conversou hoje fica de fora.</small></p></section></main><script>
+<header>Divulgar<a href="/">Voltar</a></header><main><section><h2>1. Clientes</h2><div id="b"></div><div id="t"></div><div id="l"></div></section><section><h2>2. Mensagem</h2><small>Uma das três é sorteada para cada cliente. [nome] vira o nome da pessoa.</small><textarea aria-label="Mensagem 1"></textarea><textarea aria-label="Mensagem 2"></textarea><textarea aria-label="Mensagem 3"></textarea><h2>3. Imagem</h2><small>Opcional. Vai junto com o texto e vale só para hoje.</small><input type="file" id="f" accept="image/*" hidden><img id="im" alt="Imagem que vai junto" hidden><p><button class="sec" id="fb">Escolher imagem</button> <button class="sec" id="fx" hidden>Tirar</button></p><h2>4. Enviar</h2><p class="s" id="st" role="status"></p><button class="big" id="go">Começar</button><p><small>Manda uma por vez, em intervalos variados: mais ou menos 5 a cada 5 minutos. No máximo 100 por dia, das 9h às 14h. Quem já conversou hoje fica de fora.</small></p></section></main><script>
 const $=i=>document.getElementById(i),E=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};let sel=null,ls='',im=0,d=null,buscando=0;
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'x-so10':'1'},body:JSON.stringify(b||{})}).then(async r=>{const t=await r.text();if(!r.ok)throw Error(t);return t});
 const ha=t=>{const n=Math.round((d.agora-t)/864e5);return n<2?'ontem':'há '+n+' dias'};
