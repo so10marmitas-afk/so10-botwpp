@@ -8,7 +8,9 @@ function build(msgs, ctx, since) {
   var P = require('./parser'), start = 0, dia = new Date(); dia.setHours(0, 0, 0, 0); var limit = Math.max(Date.now() - 12 * 3600e3, dia.getTime());
   msgs.forEach(function (m, i) { if ((m.meta && (m.meta.order || m.meta.skip)) || (since && new Date(m.at) <= new Date(since))) start = i + 1; });
   var f = { dishes: {}, drinks: {}, delivery: null, address: '', name: '', pay: null, change: null, obs: '', ext: {}, warn: [], first: 0, mark: 0, markAt: '', lastAt: '' }, loose = '', menu = {}, ask = '', amb = false, pr = 0;
+  var tr = {}, velho = false; msgs.forEach(function (m) { if (m.kind === 'transcricao' && m.meta && m.meta.de) tr[m.meta.de] = m.text; });
   msgs.slice(start).forEach(function (m) {
+    var voz = m.kind === 'audio' && m.dir === 'in' && (m.tr || (m.meta && tr[m.meta.media])), ini = null; if (voz) m = Object.assign({}, m, { kind: 'text', text: voz });
     if (m.dir !== 'note') f.lastAt = m.at;
     if (m.dir === 'human') { // a equipe mandou a chave Pix e o total ("12"): o pedido esta combinado
       if (new Date(m.at).getTime() < limit) return; menu = {}; ask = ''; f.team = true;
@@ -23,8 +25,10 @@ function build(msgs, ctx, since) {
     if (!f.first) f.first = m.id; f.ok = true; // o cliente falou depois do total
     if (m.meta && m.meta.name && !f.name) f.name = m.meta.name;
     if (m.kind && m.kind !== 'text') { if (m.kind === 'audio') { f.audio = true; f.warn.push('Tem áudio: ouça antes de lançar.'); } if (m.kind === 'image' || m.kind === 'document') { f.proof = true; f.mark = m.id; f.markAt = m.at; } if (!m.text) return; }
+    if (voz) { f.voz = (f.voz ? f.voz + ' / ' : '') + voz; m.text = frases(voz); ini = { d: Object.assign({}, f.dishes), s: Object.assign({}, f.drinks), x: Object.assign({}, f.ext) }; f.dishes = {}; f.drinks = {}; f.ext = {}; }
+    else if (velho && !/\b(mais|tamb[eé]m|acrescenta|adiciona|e um|e uma)\b/i.test(m.text || '') && Object.keys(P.parse(String(m.text || ''), ctx).items).length) { f.dishes = {}; f.drinks = {}; f.ext = {}; f.said = f.un = f.any = 0; velho = false; f.vozItens = false; f.dobro = false; } // falou e depois escreveu: vale o escrito
     var ls = String(m.text || '').split('\n').filter(function (l) { return l.trim(); }), comQ = ls.filter(function (l) { return /^\s*(\d{1,2}|uma?|dois|duas|tr[eê]s|quatro|cinco)\s+[a-zà-ú]/i.test(l) && Object.keys(P.parse(l, ctx).items).length; });
-    if (comQ.length > 1) ls = [comQ.join('\n')].concat(ls.filter(function (l) { return comQ.indexOf(l) < 0; })); // lista com quantidade em cada linha: soma tudo junto
+    if (comQ.length > 1 && !voz) ls = [comQ.join('\n')].concat(ls.filter(function (l) { return comQ.indexOf(l) < 0; })); // lista com quantidade em cada linha: soma tudo junto
     ls.forEach(function (line) {
       if (!line.trim()) return;
       var pick = /^\s*(\d)[\uFE0F\u20E3]*\s*[-.)]*\s*$/.exec(line); if (pick && menu[pick[1]]) line = /^(um de cada|uno de cada)/i.test(menu[pick[1]]) ? 'goiaba e manga' : menu[pick[1]].replace(/^(sim|sí|não|no),.*/i, 'ok');
@@ -49,18 +53,26 @@ function build(msgs, ctx, since) {
       if (p.pay) f.pay = p.pay;
       if (p.change !== undefined) f.change = p.change;
       if (p.name) f.name = p.name;
+      if (voz) { [['dishes', 'd'], ['drinks', 's'], ['ext', 'x']].forEach(function (k) { var o = ini['v' + k[1]] = ini['v' + k[1]] || {}; Object.keys(f[k[0]]).forEach(function (q) { o[q] = Math.max(o[q] || 0, f[k[0]][q]); }); f[k[0]] = {}; }); } // na fala a pessoa repete: conta uma vez so
     });
+    if (voz) { // junta com o que ja tinha; se falou de prato de novo, alguem confere a quantidade
+      var tem = Object.keys(ini.vd || {}).length || Object.keys(ini.vs || {}).length; if (tem && (sum(ini.d) || (Object.keys(ini.vs || {}).length && sum(ini.s)))) f.dobro = true;
+      [['dishes', 'd'], ['drinks', 's'], ['ext', 'x']].forEach(function (k) { var o = ini[k[1]], v = ini['v' + k[1]] || {}; Object.keys(v).forEach(function (q) { o[q] = Math.max(o[q] || 0, v[q]); }); f[k[0]] = o; });
+      if (tem) { velho = true; f.vozItens = true; }
+      var nm = /\b(\d{1,2}|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s+marmit/i.exec(voz), N = { duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 }; if (tem && nm) { nm = +nm[1] || N[nm[1].toLowerCase()]; if (nm > sum(f.dishes)) f.said = nm; }
+    }
   });
   if (!f.address && loose && f.delivery !== false) f.address = loose;
   if (f.address && f.delivery === null) f.delivery = true;
   if (f.proof && f.team && !f.pay) f.pay = 'pix';
+  if (f.vozItens) f.warn.push('Pedido falado no áudio: confira antes de enviar.'); if (f.dobro) f.warn.push('Falou do pedido mais de uma vez: confira a quantidade.');
   if (f.any) f.warn.push('Pediu ' + f.any + ' suco(s) sem dizer o sabor.');
   if (f.un && !sum(f.dishes)) f.warn.push('Pediu ' + f.un + ' marmita(s) sem dizer o prato.');
   if (f.said > sum(f.dishes)) f.warn.push('Falou em ' + f.said + ' marmitas, só entendi ' + sum(f.dishes) + '.');
   if (f.obs) f.warn.push('Observação do cliente: ' + f.obs + '.');
   f.count = sum(f.dishes) + sum(f.drinks);
   // combinado no WhatsApp: a equipe passou o total ou a chave, ou respondeu e ja se sabe o que e e como paga
-  f.deal = (f.count || !start) && !!(f.total || (f.key && (f.count || f.audio)) || (f.proof && f.team && (f.count || (f.audio && !since))) || (f.team && f.count && f.pay));
+  f.deal = (f.count || !start) && !!(f.total || (f.key && (f.count || f.audio)) || (f.proof && f.team && (f.count || (f.audio && !since))) || (f.team && f.count && f.pay) || (f.vozItens && sum(f.dishes)));
   if (f.total && f.count) { // o total que a equipe falou diz quanto e a entrega
     ctx.dishes.forEach(function (d) { pr += (f.dishes[d.slug] || 0) * d.price_cents; }); var nd = sum(f.drinks), d0 = ctx.drinks[0]; if (nd) pr += Math.floor(nd / 2) * ((d0 && d0.pair_price_cents) || 500) + (nd % 2) * ((d0 && d0.price_cents) || 300);
     (ctx.extras || []).forEach(function (x) { pr += (f.ext[x.slug] || 0) * x.price_cents; });
@@ -75,15 +87,17 @@ function build(msgs, ctx, since) {
   var q = f.falta = [], ad = String(f.address || ctx.address || '').trim();
   if (f.fee && f.delivery === null) f.delivery = true;
   if (f.delivery !== false && !f.address && ctx.address && f.delivery) { f.address = ad; f.addrOld = true; }
-  if (!sum(f.dishes)) q.push('os pratos'); if (f.any) q.push('o sabor do suco'); if (f.audio) q.push('ouvir o áudio'); if (/adicional/.test(f.obs)) q.push('o valor do adicional');
+  if (!sum(f.dishes)) q.push('os pratos'); if (f.any) q.push('o sabor do suco'); if (f.audio) q.push('ouvir o áudio'); if (f.dobro) q.push('conferir a quantidade'); if (/adicional/.test(f.obs)) q.push('o valor do adicional');
   if (f.said > sum(f.dishes)) q.push('conferir a quantidade'); if (amb) q.push('qual prato é');
   if (f.delivery === null || (f.delivery === false && (loose || f.address))) q.push('se é entrega ou retirada'); if (f.delivery && !/[a-zà-ú]{3}/i.test(f.address)) q.push('o endereço'); if (!f.pay) q.push('o pagamento');
   if (f.delivery && !f.fee) q.push('a taxa'); if (f.total && f.count && f.delivery !== null && f.total !== pr + (f.fee || 0)) q.push('o total não bate');
   f.ready = !!f.deal && !q.length;
   // sozinho, o robo so manda se a equipe digitou o total, a conta fecha e o cliente seguiu (comprovante no Pix)
-  f.auto = f.ready && !!f.total && f.team && (f.pay === 'pix' ? !!f.proof : !!f.ok);
+  f.auto = f.ready && !f.voz && !!f.total && f.team && (f.pay === 'pix' ? !!f.proof : !!f.ok);
   return f;
 }
+// a transcricao vem corrida: separa em frases para o leitor de pedidos
+function frases(t) { return String(t).replace(/([.!?…]+)\s+/g, '$1\n'); }
 function summary(f, ctx) {
   var l = []; ctx.dishes.forEach(function (d) { if (f.dishes[d.slug]) l.push(f.dishes[d.slug] + 'x ' + d.name); }); ctx.drinks.forEach(function (d) { if (f.drinks[d.slug]) l.push(f.drinks[d.slug] + 'x ' + d.name); });
   (ctx.extras || []).forEach(function (x) { if (f.ext && f.ext[x.slug]) l.push('+ ' + f.ext[x.slug] + 'x ' + x.name + ' (adicional)'); }); if (f.obs) l.push('Obs: ' + f.obs);

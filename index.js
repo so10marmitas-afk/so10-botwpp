@@ -38,10 +38,10 @@ const H = makeHandler({
   pnOf: async (lid) => { const pn = await sock.signalRepository.lidMapping.getPNForLID(lid); return pn ? B.jidNormalizedUser(pn) : null; },
   remember: (phone, jid) => { if (jids[phone] !== jid) { jids[phone] = jid; writeJ('contatos.json', jids); } },
   saved: () => writeJ('conversas.json', bot.dump()),
-  media: async (msg, name, type) => {
+  media: async (msg, name, type, de) => {
     const s = sock; let buf = null;
     for (let i = 0; i < 3 && !buf; i++) { try { buf = await B.downloadMediaMessage(msg, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: s.updateMediaMessage }); } catch (e) { if (i === 2) throw e; await sleep(1500 * (i + 1)); } }
-    if (buf && buf.length && buf.length <= 5e6) await api.saveMedia(name, type, buf);
+    if (buf && buf.length && buf.length <= 5e6) { await api.saveMedia(name, type, buf); if (de && de.kind === 'audio' && !de.meu && de.age < 6 * 3600e3) await api.ouvir(de.phone, name).catch((e) => console.error('transcricao', e.message)); }
   }
 });
 async function jidFor(phone) {

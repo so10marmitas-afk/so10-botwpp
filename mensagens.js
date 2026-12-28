@@ -74,7 +74,7 @@ function makeHandler(deps) {
     deps.remember(phone, jid); if (deps.divulga) deps.divulga.visto({ jid: num, lid: jid, meu: !!key.fromMe, at, texto: textOf(m), nome: key.fromMe ? null : msg.pushName });
     const row = { phone, kind, text: textOf(m).slice(0, 2000), at: new Date(at).toISOString() };
     const md = deps.media && n <= 30 && mediaOf(kind, m), file = md && new Date(at).toISOString().slice(0, 10) + '/' + require('crypto').randomUUID() + '.' + md.ext;
-    if (md) deps.media(msg, file, md.type).catch((e) => { stat.erro = e.message; console.error('midia', e.message); }); // baixa em paralelo, nao atrasa a conversa
+    if (md) deps.media(msg, file, md.type, { phone, kind, meu: !!key.fromMe, age }).catch((e) => { stat.erro = e.message; console.error('midia', e.message); }); // baixa em paralelo, nao atrasa a conversa
     if (key.fromMe) { // alguem da equipe respondeu pelo celular: robo se cala nessa conversa
       clearTimeout((buf.get(phone) || {}).t); buf.delete(phone);
       await safe(api.log({ ...row, dir: 'human', ...(md ? { meta: { media: file } } : {}) })); if (age < 10 * 60e3 && api.phoneReply) await safe(api.phoneReply(phone)); if (age < 10 * 60e3) await inOrder(phone, () => bot.onMessage({ phone, fromMe: true })); return;

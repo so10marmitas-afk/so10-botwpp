@@ -96,6 +96,18 @@ const outboxState = async (id, from, state, error) => ((await rest(`outbox?id=eq
 // audio, foto e PDF
 async function storage(path, opt = {}) { const t = await token(), r = await fetch(URL_ + '/storage/v1/' + path, { ...opt, headers: { apikey: SERVICE || ANON, Authorization: 'Bearer ' + t, ...(opt.headers || {}) } }); if (!r.ok) throw new Error('midia ' + r.status + ' ' + (await r.text()).slice(0, 150)); return r.json().catch(() => null); }
 const saveMedia = async (name, type, buf) => storage('object/midia/' + name, { method: 'POST', headers: { 'Content-Type': type }, body: buf });
+// texto do audio do cliente, feito fora deste computador. Vira uma nota: a equipe le e confere, o robo nunca envia pedido so por ela
+const LIXO = /legendas? (?:pela|por)|amara\.org|obrigad[oa] por assistir|inscreva-se|pedido de marmita por whatsapp/i;
+async function ouvir(phone, media) {
+  let e; for (let i = 0; i < 3; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 4000 * i));
+    try {
+      const r = await fetch((process.env.SITE_URL || 'https://so10marmitas.com.br') + '/api/ouvir', { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ media }), signal: AbortSignal.timeout(40000) });
+      const j = await r.json().catch(() => ({})); if (r.ok) { const t = String(j.text || '').trim(); if (t && !LIXO.test(t)) await log({ phone, dir: 'note', kind: 'transcricao', text: t, meta: { de: media } }); return t; }
+      e = new Error('ouvir ' + r.status + ' ' + (j.error || '') + ' ' + (j.detalhe || '')); if (r.status < 500) break;
+    } catch (x) { e = x; }
+  } throw e;
+}
 async function cleanMedia(days = 7) { // guarda uma semana
   const J = { 'Content-Type': 'application/json' }, lim = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10); let n = 0;
   for (const f of (await storage('object/list/midia', { method: 'POST', headers: J, body: JSON.stringify({ prefix: '', limit: 100 }) })) || []) {
@@ -110,4 +122,4 @@ const falouHoje = async (phone) => {
   const [o, l] = await Promise.all([rest(`orders?phone=eq.${phone}&day=eq.${today()}&select=id&limit=1`), rest(`bot_log?phone=eq.${phone}&dir=in.(in,human)&at=gte.${today()}T00:00:00-03:00&select=id&limit=1`)]);
   return !!(o && o[0]) || !!(l && l[0]);
 };
-module.exports = { falouHoje, phoneReply, owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+module.exports = { ouvir, falouHoje, phoneReply, owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
