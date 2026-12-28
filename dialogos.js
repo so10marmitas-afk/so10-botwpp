@@ -3,7 +3,7 @@
 // Cada linha: [situacao, [falas], [o que a ultima resposta precisa ter], { nao, equipe, pedido }]
 module.exports = [
   ['fechada', ['Quanto fica 3 toscada e 2 frango assado \n\nE tem suco ?'], [/R\$ 50(?!\d)/, /goiaba/, /amanhã/]],
-  ['fechada', ['Quanto fica 3 toscada e 2 frango assado \n\nE tem suco ?', 'Ali na Dário Ribeiro\n564'], [/entrega/i, /amanhã/]],
+  ['fechada', ['Quanto fica 3 toscada e 2 frango assado \n\nE tem suco ?', 'Ali na Dário Ribeiro\n560'], [/entrega/i, /amanhã/]],
   ['fechada', ['quanto dá 2 frango e 1 suco de manga?'], [/R\$ 23(?!\d)/]],
   ['fechada', ['quanto fica 5 marmitas?'], [/R\$ 50(?!\d)/]],
   ['fechada', ['4 marmitas dá quanto'], [/R\$ 40(?!\d)/]],
@@ -20,7 +20,7 @@ module.exports = [
   ['fechada', ['vocês entregam? quanto é a taxa? aceita pix?'], [/R\$ 2 a R\$ 5/, /Pix/]],
   ['fechada', ['oi', 'ok', 'blz'], [], { mudo: true }],
   ['aberta', ['Quanto fica 3 toscada e 2 frango ao molho \n\nE tem suco ?'], [/R\$ 50(?!\d)/, /Goiaba/, /suco também|Entrega ou/]],
-  ['aberta', ['Quanto fica 3 toscada e 2 frango \n\nE tem suco ?', 'Ali na Dário Ribeiro\n564', 'pix'], [/Dário Ribeiro/, /564/, /R\$ 54/]],
+  ['aberta', ['Quanto fica 3 toscada e 2 frango \n\nE tem suco ?', 'Ali na Dário Ribeiro\n560', 'pix'], [/Dário Ribeiro/, /560/, /R\$ 54/]],
   ['aberta', ['quanto dá 2 frango e 1 suco de manga?'], [/R\$ 23(?!\d)/]],
   ['aberta', ['2 frango dá quanto?'], [/R\$ 20(?!\d)/]],
   ['aberta', ['2 frango', 'quanto deu?'], [/R\$ 20(?!\d)/]],
@@ -36,13 +36,13 @@ module.exports = [
   ['aberta', ['me vê 1 toscana, vem talher?'], [/talher/i, /suco também|Entrega ou/]],
   ['aberta', ['quero 1 frango, o que vem na marmita?'], [/arroz, feijão/, /suco também|Entrega ou/]],
   ['aberta', ['quero 2 omelete e tem suco de que?'], [/goiaba/i, /suco também|Entrega ou/]],
-  ['aberta', ['2 frango', 'entrega', 'Ali na Dário Ribeiro\n564'], [/Pix ou dinheiro/]],
-  ['aberta', ['2 frango', 'entrega', 'Dario Ribeiro 564 casa 2'], [/Pix ou dinheiro/]],
+  ['aberta', ['2 frango', 'entrega', 'Ali na Dário Ribeiro\n560'], [/Pix ou dinheiro/]],
+  ['aberta', ['2 frango', 'entrega', 'Dario Ribeiro 560 casa 2'], [/Pix ou dinheiro/]],
   ['aberta', ['2 frango retirar pix, demora quanto tempo?'], [/Posso mandar/]],
-  ['aberta', ['oi tudo bem? queria saber se vcs tem marmita de frango ainda e se entrega na Dário Ribeiro 564'], [/Frango|frango/]],
+  ['aberta', ['oi tudo bem? queria saber se vcs tem marmita de frango ainda e se entrega na Dário Ribeiro 560'], [/Frango|frango/]],
   // erros de digitacao e endereco solto
   ['aberta', ['3 toscada e 1 fango'], [/suco também|Entrega ou/]], ['aberta', ['quanto fica 1 omeleti e 2 frangos'], [/R\$ 30(?!\d)/]], ['aberta', ['1 toscna', 'retirar', 'pix'], [/1x Toscana/]],
-  ['aberta', ['2 frango', 'Ali na Dário Ribeiro', '564'], [/Pix ou dinheiro/]], ['aberta', ['2 frango', 'Dário Ribeiro 564'], [/Pix ou dinheiro/]], ['aberta', ['2 frango', 'é na rua do mercado, 30'], [/Pix ou dinheiro/]],
+  ['aberta', ['2 frango', 'Ali na Dário Ribeiro', '560'], [/Pix ou dinheiro/]], ['aberta', ['2 frango', 'Dário Ribeiro 560'], [/Pix ou dinheiro/]], ['aberta', ['2 frango', 'é na rua do mercado, 30'], [/Pix ou dinheiro/]],
   ['aberta', ['2 frango', 'manda perto do meio dia'], [/suco também|Entrega ou/]], ['aberta', ['2 frango', 'umas 12 horas'], [/suco também|Entrega ou/]], ['aberta', ['2 frango', 'no balcão'], [/Pix ou dinheiro/]], ['aberta', ['2 frango', 'no dinheiro, troco pra 50'], [/suco também|Entrega ou/]],
   ['aberta', ['tem milho?'], [], { equipe: true }], ['aberta', ['manda 2 frango'], [/suco também|Entrega ou/]], ['aberta', ['quanto tempo demora?'], [/./]],
   ['fechada', ['oi', 'meu pedido veio errado e ninguém me responde'], [/equipe/]],
@@ -50,8 +50,8 @@ module.exports = [
   ['aberta', ['quanto é a entrega pra rua Voluntários 200'], [/longe/]], ['aberta', ['2 omelete na rua Voluntários 200', 'qual vai ser a taxa?'], [/longe/, /suco também/]], ['aberta', ['2 frango', 'entrega', 'quanto fica o frete?'], [/R\$ 2 a R\$ 5/, /endereço/]],
   ['aberta', ['quanto fica 2 frango com entrega na rua Voluntários 200?'], [/R\$ 20(?!\d)/, /suco também/]], ['aberta', ['vcs entregam no Tremembé? qual a taxa?'], [/na região/]], ['fechada', ['qual a taxa de entrega?'], [/R\$ 2 a R\$ 5/]], ['aberta', ['a taxa é cara'], [/./]],
   // taxa pelo mapa
-  ['aberta', ['2 frango', 'Ali na Dário Ribeiro 564', 'pix'], [/R\$ 24\*, com entrega de R\$ 4/]], ['aberta', ['quanto é a entrega pra Dário Ribeiro 564?'], [/R\$ 4/]], ['aberta', ['2 frango', 'entrega', 'Dário Ribeiro 564', 'qual a taxa?'], [/R\$ 4/, /Pix ou dinheiro/]],
-  ['aberta', ['2 frango na rua Voluntários da Pátria 200', 'pix'], [/parece longe/]], ['aberta', ['2 frango na rua Inventada Demais 33', 'pix'], [/R\$ 2 a R\$ 5/]], ['fechada', ['oi', 'entrega na Dário Ribeiro 564?'], [/R\$ 4/]],
+  ['aberta', ['2 frango', 'Ali na Dário Ribeiro 560', 'pix'], [/R\$ 24\*, com entrega de R\$ 4/]], ['aberta', ['quanto é a entrega pra Dário Ribeiro 560?'], [/R\$ 4/]], ['aberta', ['2 frango', 'entrega', 'Dário Ribeiro 560', 'qual a taxa?'], [/R\$ 4/, /Pix ou dinheiro/]],
+  ['aberta', ['2 frango na rua Voluntários da Pátria 200', 'pix'], [/parece longe/]], ['aberta', ['2 frango na rua Inventada Demais 33', 'pix'], [/R\$ 2 a R\$ 5/]], ['fechada', ['oi', 'entrega na Dário Ribeiro 560?'], [/R\$ 4/]],
   // conversas reais de 28/12
   ['aberta', ['1 toscana\n1 omelete\n1 frango', 'e uma pergunta seria possivel no prato de toscana colocar so macarrao sem arroz?'], [/1x Toscana/, /1x Omelete/, /1x Frango/, /Toscana assada: só macarrão, sem arroz/]],
   ['aberta', ['Um frango', 'Vai cêr 3 marmita tá', 'Vai cêr tudo frango', 'vou buscar', 'pix'], [/3x Frango/, /R\$ 30/]],
@@ -59,8 +59,8 @@ module.exports = [
   ['aberta', ['1 frango', 'tudo bem', 'vou buscar', 'pix'], [/1x Frango/]],
   ['aberta', ['2 toscana', 'a toscana vem com arroz?'], [/arroz/]], ['aberta', ['2 toscana', 'toscana sem arroz', 'vou buscar', 'pix'], [/2x Toscana/, /sem arroz/]],
   ['aberta', ['só toscana', 'vou buscar', 'pix'], [/1x Toscana/]], ['aberta', ['1 frango e 1 omelete', 'quero só o frango', 'vou buscar', 'pix'], [/pra cozinha\?\*\n\n1x Frango[^\n]*\n🏠/]],
-  ['aberta', ['1 toscana', 'Rua Joaquim Afonso de Souza 217', 'Torre B 41', 'pix'], [/217, Torre B 41/]],
-  ['aberta', ['1 toscana', 'Rua 4', 'Número 58', 'pix'], [/Rua 4, Número 58/]],
+  ['aberta', ['1 toscana', 'Rua Zilda 300', 'Torre C 12', 'pix'], [/300, Torre C 12/]],
+  ['aberta', ['1 toscana', 'Rua 7', 'Número 20', 'pix'], [/Rua 7, Número 20/]],
   ['aberta', ['Da tempo ainda ?'], [/^Dá sim/, /14h30/, /Hoje tem/]], ['aberta', ['1 toscana', 'da tempo ainda?'], [/^Dá sim/, /suco também/]],
   ['aberta', ['uma toscana com adicional de omelete', 'sem suco', 'vou buscar', 'pix'], [/1x Toscana assada\n📝 adicional de Omelete/, /R\$ 10(?!\d)/]],
   ['aberta', ['1 toscana', 'Fechooo'], [/Entrega ou retirada/]], ['aberta', ['1 toscana', 'Obrigado'], [], { mudo: true }],
@@ -68,5 +68,8 @@ module.exports = [
   ['aberta', ['Vocês abrem no natal?'], [/./]], ['aberta', ['1 toscana', 'pro natal vai ter marmita?'], [/./]],
   ['aberta', ['Olá , Deixe seu nome e para oque vc deseja atendimento e em breve te atenderemos 🤝'], [], { mudo: true }],
   ['aberta', ['1 toscana', 'entrega', 'Aqui na pinguim por favor', 'Manda só a marmita então'], [/número/]],
-  ['aberta', ['5 marmitas', 'De frango', 'O posso vir a pegar', 'Vai ser pix'], [/5x Frango/, /R\$ 50/]], ['aberta', ['5 marmitas', 'frango e omelete'], [/5 marmitas, mas só anotei 2/]], ['aberta', ['3 marmitas', '2 frango e 1 omelete'], [/2x Frango/, /1x Omelete/, /suco também/]], ['aberta', ['3 marmitas', '1 frango'], [/3 marmitas, mas só anotei 1/]]
+  ['aberta', ['5 marmitas', 'De frango', 'O posso vir a pegar', 'Vai ser pix'], [/5x Frango/, /R\$ 50/]], ['aberta', ['5 marmitas', 'frango e omelete'], [/5 marmitas, mas só anotei 2/]], ['aberta', ['3 marmitas', '2 frango e 1 omelete'], [/2x Frango/, /1x Omelete/, /suco também/]], ['aberta', ['3 marmitas', '1 frango'], [/3 marmitas, mas só anotei 1/]],
+  ['aberta', ['5 marmitas', 'De frango', 'Me faz entrega', 'O posso vir a pegar', 'Rua Zilda 300', 'Vai ser pix'], [/5x Frango/, /📍 Rua Zilda 300/]],
+  ['aberta', ['1 toscana', 'vou buscar', 'pix'], [/Você busca aqui/]], ['aberta', ['Vcs já voltaram a trabalhar'], [/10h30/]], ['aberta', ['Ainda tem almoço?'], [/Hoje tem/]], ['aberta', ['Tem comida hoje'], [/Hoje tem/]], ['aberta', ['Boa'], [/Hoje tem/]],
+  ['aberta', ['Pode levar uma de linguiça Toscana la na loja por favor'], [/endereço/]], ['aberta', ['manda 2 frango', 'Aq pro galpão'], [/endereço/]]
 ];

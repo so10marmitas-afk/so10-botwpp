@@ -12,7 +12,7 @@ function build(msgs, ctx, since) {
     if (m.dir !== 'note') f.lastAt = m.at;
     if (m.dir === 'human') { // a equipe mandou a chave Pix e o total ("12"): o pedido esta combinado
       if (new Date(m.at).getTime() < limit) return; menu = {}; ask = ''; f.team = true;
-      var ht = String(m.text || '').trim(), hv = /^(?:total\s*:?\s*)?(?:r\$\s*)?(\d{2,3})(?:[,.](\d\d))?\s*(?:reais)?[.!]*$/i.exec(ht);
+      var ht = String(m.text || '').trim(), hv = /^(?:(?:o )?(?:total|valor|fica|ficou|deu|d[aá]|s[aã]o|vai dar)\s*:?\s*)?(?:r\$\s*)?(\d{2,3})(?:[,.](\d\d))?\s*(?:reais)?[.!]*$/i.exec(ht);
       if (/\b11 ?9?2668-?0866\b/.test(ht) || (ctx.pix && ht.replace(/\D/g, '').indexOf(ctx.pix) >= 0)) { f.key = true; f.mark = m.id; f.markAt = m.at; if (!f.pay) f.pay = 'pix'; }
       else if (hv && +hv[1] >= 10) { f.total = +hv[1] * 100 + +(hv[2] || 0); f.mark = m.id; f.markAt = m.at; f.ok = false; }
       return;

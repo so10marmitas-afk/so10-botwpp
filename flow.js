@@ -152,7 +152,7 @@ function makeBot(deps) {
     if (p.newAddr) { d.delivery = true; d.address = null; }
     if (p.flavorSwap) { const n = Object.values(clean(d.drinks)).reduce((a, b) => a + b, 0); d.drinks = { __any: n || 1 }; }
     if (p.drinks.__any && !p.more && Object.values(clean(d.drinks)).reduce((a, b) => a + b, 0) >= p.drinks.__any) delete p.drinks.__any; // "e 1 suco" repetido
-    // "Ali na Dario Ribeiro 564" quando a pergunta era entrega ou retirada: e entrega nesse endereco
+    // "Ali na Dario Ribeiro 560" quando a pergunta era entrega ou retirada: e entrega nesse endereco
     if (s.step === 'collecting' && has(s) && d.delivery === null && p.delivery === null && !p.address && !p.hasOrderData && !p.pay && !p.edits && !p.obs && p.change === undefined && !/\?/.test(text) && !/\d\s*(h\b|hs\b|hora|min|reais|:)|\b(balc[aã]o|dinheiro|m[aã]o|local|hoje|cart[aã]o)\b/i.test(text)) {
       const a = text.trim().match(/^(?:(?:[eé]|eh|ali|aqui|moro|fica|estou|to|t[oô]|pra|para|perto)\s+)*(?:na|no)\s+([a-zà-ú]{3,}[\s\S]{2,120})$/i) || text.trim().match(/^([a-zà-ú]{4,}(?:\s+[a-zà-ú.]{2,})+[\s,]+(?:n[ºo°.]*\s*)?\d{1,5}\b[\s\S]{0,60})$/i);
       if (a) { d.delivery = true; s.pending = 'address'; text = a[1]; }
@@ -179,7 +179,7 @@ function makeBot(deps) {
     if (p.unassigned) { const c = Object.values(d.items).reduce((a, b) => a + b, 0); if (c) d.said = p.more ? c + p.unassigned : Math.max(p.unassigned, 0); else d.unassigned = p.unassigned; }
     if (p.ambiguous.length && !Object.keys(p.items).length) s.amb = s.amb.concat(p.ambiguous);
     if (p.delivery !== null) d.delivery = p.delivery;
-    if (p.address) { d.address = p.address; if (d.delivery === null) d.delivery = true; }
+    if (p.address) { d.address = p.address; if (d.delivery === null || (d.delivery === false && p.delivery === null && /\d/.test(p.address))) d.delivery = true; } // disse que buscava e depois mandou o endereco: e entrega
     if (p.pay) d.pay = p.pay;
     if (p.change !== undefined) d.change = p.change;
     if (p.name) d.name = p.name;
@@ -440,11 +440,12 @@ function makeBot(deps) {
     { const u = Object.keys(p.solto || {}); if (p.obs && u.length === 1 && Object.keys(p.items).length === 1 && Object.keys(s.d.items).length > 1 && !p.obs.includes(':')) p.obs = m.dishes.find((x) => x.slug === u[0]) ? m.dishes.find((x) => x.slug === u[0]).name + ': ' + p.obs : p.obs; } // de qual prato e o "sem arroz"
     if (p.obs && !p.extra && s.step !== 'idle' && !(s.step === 'confirming') && has(s) && (!p.hasOrderData || Object.keys(p.solto || {}).length)) pre += L(s, `Certo, _${p.obs}_. 👍\n\n`, `Listo, _${p.obs}_. 👍\n\n`);
     const yesBut = s.step === 'confirming' && p.saidYes && !p.yes, before = JSON.stringify(s.d);
+    if (!p.address && !/\?|\d/.test(text) && !(s.d.address && !p.hasOrderData) && /\b(?:aqui|aq|la|ai|pro|pra|para o|no|na)\s+(?:(?:pro|pra|no|na|o|a)\s+)?(?:galpao|loja|deposito|oficina|trabalho|servico|empresa|salao|obra|firma|escritorio)\b/.test(nt) && p.delivery !== false) { p.delivery = true; p.sameAddr = true; } // lugar que a equipe conhece: usa o endereco do cadastro
     if (p.sameAddr && !s.d.address && deps.lastAddress) { const a = await deps.lastAddress(phone).catch(() => null); if (a) { p.address = a; p.obs = ''; } }
     if (/^juice/.test(s.pending || '') && (p.delivery !== null || p.address || p.pay)) s.d.juice = 'nao'; // seguiu em frente sem responder do suco
     const jz = /^juice/.test(s.pending || ''); merge(s, p, text); if (jz && s.d.delivery !== null) s.d.juice = 'nao';
     const understood = p.hasOrderData || p.delivery !== null || p.address || p.pay || p.change !== undefined || p.name || p.edits || p.obs || p.newAddr || (s.step !== 'idle');
-    if (!understood && /\b(quero|queria|queremos|vou querer|me ve|manda|tem)\b/.test(nt)) return { replies: [L(s, 'Isso eu não tenho aqui 😅 Olha o que tem:\n', 'Eso no lo tengo aquí 😅 Mira lo que hay:\n') + menuText(m, s) + '\n\n' + L(s, 'Se era outra dúvida, digite ', 'Si era otra duda, marca ') + PERSON(s)] };
+    if (!understood && /\b(quero|queria|queremos|vou querer|me ve|manda|tem)\b/.test(nt)) return { replies: [L(s, 'Isso eu não tenho aqui 😅 Olha o que tem:\n', 'Eso no lo tengo aquí 😅 Mira lo que hay:\n') + menuText(m, s) + '\n\n' + PERSON(s)] };
     if (!understood) {
       if (/\?\s*$/.test(text)) { await deps.handoff({ phone, name, reason: 'Pergunta do cliente: ' + text.slice(0, 120), text }); return { replies: [L(s, 'Boa pergunta! Vou confirmar com a equipe e já te respondem. Enquanto isso, pode ir mandando o pedido. 😉', '¡Buena pregunta! Confirmo con el equipo y te responden. Mientras tanto, puedes enviar tu pedido. 😉')], handoff: 'pergunta' }; }
       s.fails++;

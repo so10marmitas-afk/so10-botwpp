@@ -189,7 +189,7 @@ function parse(text, ctx) {
   out.no = /^(nao|no|n|errado|trocar|mudar|alterar|corrigir|cancela|cancelar)( .*)?$/.test(n);
   out.cancel = /\b(cancela|cancelar|desisti|desistir|deixa pra la|olvidalo|ya no|nao quero mais)\b/.test(n) && !Object.keys(out.removed).length;
   out.wantsHuman = /\b(atendente|humano|pessoa|alguem|gerente|dono|dona|reclamacao|reclamar|ligar|falar com|persona|asesor|ayuda|hablar con|alguien|queja)\b/.test(n);
-  out.greeting = /^(hola+|buenas|buen dia|buenos dias|buenas tardes|buenas noches|oi+|ola+|opa|bom dia|boa tarde|boa noite|e ai|eai|hey|hello|salve)\b/.test(n);
+  out.greeting = /^(hola+|buenas|buen dia|buenos dias|buenas tardes|buenas noches|oi+|ola+|opa|bom dia|boa tarde|boa noite|e ai|eai|hey|hello|salve)\b|^boa$/.test(n);
   out.menu = /\b(cardapio|menu|que tem|o que tem|tem o que|opcoes|hoje|que hay|hay hoy|carta|hoy)\b/.test(n);
   out.status = /\b(?:deu certo|(?:pedido|pedi) .*(?:confirmou|foi confirmado|ta confirmado|entrou|caiu ai|registrou)|(?:chegou|recebeu|receberam) (?:o )?meu pedido)\b/.test(n) || /\b(cade|status|onde esta|demora|ja saiu|meu pedido|quanto tempo|vai demorar|donde esta|cuanto demora|mi pedido|cuanto tarda)\b/.test(n);
   out.es = /\b(quiero|quisiera|queria un|hola|gracias|pollo|jugo|efectivo|domicilio|recoger|cuanto|buenas|calle|papa|huevo|frijol|guayaba|mango|tortilla|necesito|almuerzo|almuerzos|pedido para|cambio|si)\b/.test(n) && !/\b(voce|obrigado|obrigada|quero|marmita|dinheiro|entrega na)\b/.test(n);
