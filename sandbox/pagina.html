@@ -53,7 +53,7 @@ let orders, chat, bot, num, fila = [], timer, vez = 0;
 const nome = (id) => [...dishes, ...drinks].find((x) => x.slug === id).name;
 const soma = (it) => { const q = (k) => it.filter((i) => i.kind === k).reduce((a, i) => a + i.qty, 0), d = q('drink'); return q('dish') * 1000 + Math.floor(d / 2) * 500 + (d % 2) * 300; };
 const put = (o, p) => { const fee = p.is_delivery && o.address === p.address ? o.delivery_fee_cents || 0 : 0; return Object.assign(o, { items: p.items, order_items: p.items.map((i) => ({ name: nome(i.id), qty: i.qty })), subtotal_cents: soma(p.items), delivery_fee_cents: fee, total_cents: soma(p.items) + fee, is_delivery: p.is_delivery, address: p.address, pay_method: p.pay_method, cash_change_for_cents: p.cash_change_for_cents, notes: p.notes, fee_pending: p.is_delivery && !fee }); };
-const say = (k, t) => { chat.push([k, t]); const d = document.createElement('div'); d.className = k === 'cliente' ? 'b eu' : k === 'robo' ? 'b' : k === 'equipe' ? 'n eq' : 'n'; ((k === 'equipe' ? 'Chamou a equipe: ' : '') + t).split(/\*([^*\n]+)\*/).forEach((x, i) => { if (i % 2) { const b = document.createElement('b'); b.textContent = x; d.append(b); } else d.append(x); }); $('log').append(d); $('log').scrollTop = 1e9; };
+const say = (k, t) => { chat.push([k, t]); const d = document.createElement('div'); d.className = k === 'cliente' ? 'b eu' : k === 'robo' ? 'b' : k === 'equipe' ? 'n eq' : 'n'; ((k === 'equipe' ? 'Chamou a equipe: ' : '') + t.replace(/(^|\s)_([^_\n]+)_/g, '$1$2')).split(/\*([^*\n]+)\*/).forEach((x, i) => { if (i % 2) { const b = document.createElement('b'); b.textContent = x; d.append(b); } else d.append(x); }); $('log').append(d); $('log').scrollTop = 1e9; };
 function novo() {
   orders = []; chat = []; num = 10; fila = []; vez++; clearTimeout(timer); $('log').textContent = '';
   bot = makeBot({ now, joinMinutes: 90, menu: async () => ({ open: true, today: 1, week, dishes, drinks, sold: {}, pixKey: '11926680866' }),
@@ -80,6 +80,6 @@ $('t').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposi
 document.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { say('cliente', '[' + b.textContent + ']'); manda('', b.dataset.k); }; });
 $('zera').onclick = novo;
 $('copia').onclick = async () => { const t = chat.map(([k, x]) => k + ': ' + x).join('\n'); try { await navigator.clipboard.writeText(t); $('copia').textContent = 'Copiada'; } catch (e) { $('copia').textContent = 'Não deu para copiar'; } setTimeout(() => { $('copia').textContent = 'Copiar conversa'; }, 1800); };
-setInterval(() => { $('hora').textContent = hhmm(); }, 1000); novo();
+setInterval(() => { $('hora').textContent = hhmm(); }, 1000); setInterval(async () => { for (const x of await bot.tick()) say('robo', x.text); }, 15000); novo();
 }
 </script></body></html>

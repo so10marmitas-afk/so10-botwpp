@@ -18,7 +18,7 @@ function rig(on = true) {
   const J = '5511911112222@s.whatsapp.net'; let x = rig();
   await x.msg(J, 'oi'); await x.msg(J, 'quero 2 frango e 1 suco de goiaba'); await x.msg(J, 'vou retirar'); await wait(80);
   ok(x.sent.length === 1 && /Pix/.test(x.sent[0][1]), 'tres mensagens seguidas viram uma resposta');
-  await x.msg(J, 'pix'); await wait(80); ok(/Confere/.test(x.sent[1][1]), 'mostra o resumo (robo nao se calou com a propria resposta)');
+  await x.msg(J, 'pix'); await wait(80); ok(/Posso mandar/.test(x.sent[1][1]), 'mostra o resumo (robo nao se calou com a propria resposta)');
   await x.msg(J, 'sim'); await wait(80); ok(x.orders.length === 1 && x.orders[0].phone === '11911112222' && x.orders[0].items[0].qty === 2 && !!x.orders[0].client_key, 'vira pedido');
   ok(x.logs.some((l) => l.meta && l.meta.order === 7), 'conversa marca o numero do pedido');
   x = rig(); await x.msg('999@lid', '1 omelete'); await wait(60); ok(x.logs[0].phone === '11977776666' && x.sent[0][0] === '999@lid', 'ID interno vira telefone e responde no mesmo chat');

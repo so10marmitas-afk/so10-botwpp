@@ -17,7 +17,7 @@ module.exports = [
   ['Onde fica', { a: /Rua Verso/, f: /Rua Verso/ }, ['onde fica?', 'onde vocês ficam', 'qual o endereço?', 'qual endereço de vocês', 'me passa o endereço', 'manda a localização', 'onde é?', 'onde vcs estão?', 'onde retira?', 'endereço por favor', 'fica onde', 'qual a rua de vocês', 'qual a localização da loja', 'onde pego?', 'posso ir buscar aí?', 'dá pra retirar no local?', 'pode retirar aí?']],
   ['Pagamento', { a: /Pix.*dinheiro/s, f: /Pix.*dinheiro/s }, ['aceita cartão?', 'passa cartão?', 'aceitam pix?', 'aceita pix', 'quais as formas de pagamento?', 'forma de pagamento', 'como posso pagar?', 'aceita vale refeição?', 'aceita VR?', 'aceita ticket', 'aceita alelo?', 'aceita sodexo', 'passa débito?', 'aceita crédito?', 'tem maquininha?', 'posso pagar em dinheiro?', 'paga como?', 'pode pagar na entrega?']],
   ['Chave Pix', { a: /11926680866/, f: /11926680866/ }, ['qual a chave pix?', 'qual o pix', 'me passa o pix', 'manda o pix', 'chave do pix por favor', 'qual o pix de vocês?']],
-  ['Tamanho', { a: /½ kg/, f: /½ kg/ }, ['qual o tamanho da marmita?', 'quantos gramas tem?', 'qual o peso', 'é grande a marmita?', 'tem marmita grande?', 'tem tamanhos?', 'tem marmita pequena?', 'quais os tamanhos', 'tem marmitex de 1kg?', 'serve quantas pessoas?', 'quantas gramas a marmita']],
+  ['Tamanho', { a: /meio quilo/, f: /meio quilo/ }, ['qual o tamanho da marmita?', 'quantos gramas tem?', 'qual o peso', 'é grande a marmita?', 'tem marmita grande?', 'tem tamanhos?', 'tem marmita pequena?', 'quais os tamanhos', 'tem marmitex de 1kg?', 'serve quantas pessoas?', 'quantas gramas a marmita']],
   ['Como pede', { a: /Escreva o que você quer|Frango/, f: FECH }, ['como faço o pedido?', 'como faz pra pedir', 'como funciona?', 'como peço?', 'quero fazer um pedido', 'gostaria de fazer um pedido', 'posso pedir por aqui?', 'da pra pedir por aqui', 'queria pedir', 'quero pedir']],
   ['Cumprimento', { a: /Frango/, f: FECH }, ['oi', 'Oii', 'oiii', 'olá', 'Ola boa tarde', 'bom dia', 'boa noite', 'opa', 'eai', 'boa tarde tudo bem?', 'oi tudo bem', 'alô', 'olá, tudo bom?', 'Bom diaa', 'oie']],
   ['Site', { a: /so10marmitas\.com\.br/, f: /so10marmitas\.com\.br/ }, ['tem site?', 'qual o site?', 'tem ifood?', 'vocês estão no ifood?', 'tem no ifood', 'tem instagram?']],
@@ -38,7 +38,7 @@ module.exports = [
   ['Lote 2: entrega',{a:/R\$ 2 a R\$ 5/,f:/R\$ 2 a R\$ 5/},['vcs levam em casa?','entrega aqui na vila?','faz entrega no Jaçanã','quanto pra entregar?','é frete grátis?','tem motoboy?','entregam em empresa?','entrega é paga?','vcs entregam aqui perto','quanto cobra pra entregar']],
   ['Lote 2: onde',{a:/Rua Verso/,f:/Rua Verso/},['vocês ficam onde?','onde é a loja?','qual o local?','me fala o endereço','fica em que rua?','onde fica o restaurante','posso passar aí pra pegar?','dá pra buscar?','é perto de onde?','tem ponto de referência?','me manda a localizacao']],
   ['Lote 2: pagar',{a:/Pix.*dinheiro/s,f:/Pix.*dinheiro/s},['paga no cartão?','tem como pagar no crédito','posso pagar no cartão?','vocês aceitam o que?','só pix?','da pra pagar em dinheiro','pago quando?','aceita voucher?','qual forma de pagamento?','recebe cartão?']],
-  ['Lote 2: tamanho',{a:/½ kg/,f:/½ kg/},['vem bastante comida?','qual tamanho?','tem M e G?','a marmita é de quantos gramas?','tem a grande?','dá pra duas pessoas?']],
+  ['Lote 2: tamanho',{a:/meio quilo/,f:/meio quilo/},['vem bastante comida?','qual tamanho?','tem M e G?','a marmita é de quantos gramas?','tem a grande?','dá pra duas pessoas?']],
   ['Lote 2: pedir',{a:/Frango|quer/,f: FECH},['oi queria uma marmita','como eu faço pra pedir uma marmita?','quero uma marmita','quero almoçar','bora pedir','me vê uma marmita','ainda tem marmita?','queria encomendar uma marmita pra hoje']],
   ['Lote 2: equipe',{a:'equipe',f:'equipe'},['a marmita veio sem carne','vocês erraram meu pedido','pedi e não veio','to esperando faz 1 hora','veio só o arroz','faz marmita pra festa?','quero falar com responsável','cadê o atendente','quero fazer uma parceria','vcs fazem contrato mensal','tem marmita fit?','a comida é feita na hora?']],
   ['Lote 2: quieto',{a:null,f:null,semEquipe:1},['kkkkk','👍🏻','obg','vlw','ahh sim','ah tá','entendi obrigado','ok, vou ver','fechou','top','boa','já vi aqui','depois te chamo','amém','😂😂','hum']],
@@ -50,11 +50,11 @@ module.exports = [
   ['Lote 3: entrega',{a:/R\$ 2 a R\$ 5/,f:/R\$ 2 a R\$ 5/},['você entrega?','entregam na zona norte?','qual o valor pra entregar','consegue entregar aqui no meu trabalho?','entrega no hospital?','faz entrega hoje?']],
   ['Lote 3: onde',{a:/Rua Verso/,f:/Rua Verso/},['qual é o endereço de vcs','em que lugar vocês ficam?','onde vcs tão localizados','vcs são de onde?','manda o endereço ai']],
   ['Lote 3: pagar',{a:/Pix.*dinheiro/s,f:/Pix.*dinheiro/s},['pode ser no cartão?','vcs passam cartao','aceita débito ou crédito','como faço o pagamento?','pagamento só no pix?']],
-  ['Lote 3: tamanho',{a:/½ kg/,f:/½ kg/},['qual tamanho das marmitas','tem de 500g?','ela é grande?','quantos quilos']],
+  ['Lote 3: tamanho',{a:/meio quilo/,f:/meio quilo/},['qual tamanho das marmitas','tem de 500g?','ela é grande?','quantos quilos']],
   ['Lote 3: pedir',{a:/Frango|quer/,f: FECH},['olá gostaria de pedir','bom dia quero marmita','eu quero fazer um pedido pra entrega','quero comprar marmita','vou querer uma']],
   ['Lote 3: equipe',{a:'equipe',f:'equipe'},['meu pedido veio errado','faltou uma marmita','cobraram errado','vcs fornecem marmita pra obra?','quero trabalhar com vocês','quero cancelar meu pedido de ontem','posso trocar o arroz por salada?','tem como tirar a cebola?']],
   ['Lote 3: quieto',{a:null,f:null,semEquipe:1},['okk','ta certo','ah entendi','de boa','obrigadooo','hahaha','blz vlw','👌','sem problemas','nossa que delicia']]
   ,['Acompanhamento, outros jeitos', { a: /arroz, feijão/, f: /arroz, feijão/ }, ['qual o acompanhamento?', 'vem mandioca?']]
-  ,['Conta', { a: /20,00|Quais pratos/, f: /20,00/ }, ['quanto dá 2 marmitas?']]
+  ,['Conta', { a: /20,00|Quais pratos/, f: /R\$ 20(?!\d)/ }, ['quanto dá 2 marmitas?']]
   ,['Sobre ter marmita', { a: /Frango|terça/, f: /fechado|segunda/ }, ['vai ter marmita amanhã?', 'hoje tem marmita?', 'ainda tem marmita?']]
 ];

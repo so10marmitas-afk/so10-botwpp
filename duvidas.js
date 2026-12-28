@@ -29,7 +29,7 @@ const T = {
   tamanho: / (tamanhos?|gramas?|pesos?|pesa|grande|pequen[oa]|media|1 ?kg|um quilo|meio quilo|quantos quilos?|500g?|para (duas|2|tres|3|uma|1) pessoas?|m e g|p m g|p m e g|tem (a )?(p|g|m)|bastante (comida)?|bem servida|enche|serve quantas) /,
   preco: / (quanto|precos?|valor|valores|custa|quantos reais|cobram?|aumentou) |^ (e|ainda e|ta|continua|a marmita (e|ta|esta)|marmita e) .*(10|dez)( reais| mesmo| conto)? /,
   site: / (site|ifood|i food|instagram|insta|aplicativo|app|link) /,
-  pedir: / (como (eu |que |se |e que )*(faco|faz|fazer|peco|pede|pedir|funciona)|(quero|queria|gostaria de|vou|posso|da para|pode|consigo) (fazer |realizar )?(um |o |meu )?(pedido|pedir)) /,
+  pedir: / bora pedir | (como (eu |que |se |e que )*(faco|faz|fazer|peco|pede|pedir|funciona)|(quero|queria|gostaria de|vou|posso|da para|pode|consigo) (fazer |realizar )?(um |o |meu )?(pedido|pedir)) /,
   oi: /^ (oi+e*|ola+|alo+|opa+|hey|e ai|eai|bom dia+|boa tarde+|boa noite+)( (oi+|ola+|bom dia+|boa tarde+|boa noite+|tudo (bem|bom|certo)|esta tudo bem|td bem|gente|pessoal|moca|moco|amigo|amiga))* $/
 };
 const ASK = /^ (e |entao |oi |ola |opa |bom dia |boa tarde |boa noite |moca |moco |por favor |me (diz|fala|informa) )*(quanto|quantos|quantas|qual|quais|que|o que|onde|quando|como|tem|voces|aceitam?|passa|cobram?|faz|fazem|entregam?|posso|pode|da para|abrem?|abriu|ainda|ja|vai|vao|a partir|ate|esta|e|vem|serve|funcionam?|atendem?|vende|vendem|emitem?) /;
@@ -51,26 +51,26 @@ function duvida(text, c) {
   if (!order && has('talher')) return { say: 'Vai talher, sim! 😉' };
   if (!order && has('vem') && !has('conteudo') && !/ vem bastante /.test(x)) return { say: 'A marmita vem com *arroz, feijão, macarrão, farofa* e a *mistura* que você escolher. Vai talher também. 😉' };
   if (!order && has('conteudo')) return { team: 'Pergunta do cliente: ' + text.slice(0, 120) };
-  if (!order && has('bebida') && !/ (sabor|sabores) .*marmita /.test(x) && (q || !p.hasOrderData) && !has('semana')) return { say: 'Temos suco natural de *goiaba* e *manga*: R$ 3 (2 por R$ 5).' };
-  if (!order && has('outraBebida') && (q || !num || active)) return { say: 'Não temos essa bebida. 😅 Temos suco natural de *goiaba* e *manga*: R$ 3 (2 por R$ 5).' };
+  if (!order && has('bebida') && !/ (sabor|sabores) .*marmita /.test(x) && (q || !p.hasOrderData) && !has('semana')) return { say: 'Temos suco de *goiaba* e *manga*: *R$ 3* cada ou *2 por R$ 5*.' };
+  if (!order && has('outraBebida') && (q || !num || active)) return { say: 'Não temos essa bebida. 😅 Temos suco de *goiaba* e *manga*: *R$ 3* cada ou *2 por R$ 5*.' };
   // cardapio: da semana, de um dia, de hoje
   const just = /^ (e |entao |e para |e na |e no |na |no )*(amanha|depois de amanha|domingo|segunda|terca|quarta|quinta|sexta|sabado)( feira)? $/.test(x), menuQ = has('cardapio') || just || (p.question && p.hasOrderData && day !== null) || (day !== null && q && / (tem|vai ter|o que|qual) /.test(x) && !has('horas') && !has('preco') && !has('entrega') && !has('bebida'));
-  if (menuQ && (has('semana') && / (semana|completo|inteiro) /.test(x)) && Object.keys(week).length) return { say: '*Cardápio da semana* (marmita R$ 10):\n' + [1, 2, 3, 4, 5, 6, 0].filter((d) => week[d] && week[d].length).map((d) => `\n*${WD[d][0].toUpperCase() + WD[d].slice(1)}*\n` + week[d].map((n) => '• ' + n).join('\n')).join('\n') };
+  if (menuQ && (has('semana') && / (semana|completo|inteiro) /.test(x)) && Object.keys(week).length) return { say: '*Cardápio da semana*\nTodas as marmitas são *R$ 10*.\n' + [1, 2, 3, 4, 5, 6, 0].filter((d) => week[d] && week[d].length).map((d) => `\n*${WD[d][0].toUpperCase() + WD[d].slice(1)}*\n` + week[d].map((n) => '• ' + n).join('\n')).join('\n') };
   if (menuQ && day !== null && !(day === m.today && m.open)) {
     const L = week[day], nm = WD[day], tom = day === (m.today + 1) % 7;
     if (!L || !L.length) return { say: `${/o$/.test(nm) ? 'No' : 'Na'} *${nm}* a gente não abre. ${c.HOURS}` };
-    return { say: `Cardápio de *${tom ? `amanhã (${nm})` : nm}* (marmita R$ 10):\n` + L.map((n) => '• ' + n).join('\n') + (m.open ? '\n\nPara hoje, é só me dizer o que você quer. 😉' : '\n\nMe chama nesse dia que eu anoto o seu pedido. 😉') };
+    return { say: `Cardápio de *${tom ? `amanhã (${nm})` : nm}*:\n` + L.map((n) => '• ' + n).join('\n') + (m.open ? '\n\nPara hoje, é só me dizer o que você quer. 😉' : '\n\nMe chama nesse dia que eu anoto o seu pedido. 😉') };
   }
   if (menuQ && !order && !/ (vai ter|tem) marmita (hoje )?$/.test(x)) {
     if (m.open) return { say: active ? c.menuText : c.hello, full: !active };
-    if (m.next && m.next.dishes && m.next.dishes.length) return { say: `Agora a gente está fechado. O cardápio de *${c.when}* é este (marmita R$ 10):\n` + m.next.dishes.map((n) => '• ' + n).join('\n') };
+    if (m.next && m.next.dishes && m.next.dishes.length) return { say: `Agora estamos fechados. O cardápio de *${c.when}* é este:\n` + m.next.dishes.map((n) => '• ' + n).join('\n') };
     return { say: c.closedText };
   }
   if (has('entrega') && / (bairros?|regiao) /.test(x)) return { say: DEL };
   if (has('horas') && !/ como funciona /.test(x) && !/ que horas? (vai |que )?(chega|sai|fica|vem)/.test(x)) {
     if (!q && active) return null;
     const shut = day !== null && m.week && !(week[day] && week[day].length) ? `${/o$/.test(WD[day]) ? 'No' : 'Na'} *${WD[day]}* a gente não abre. ` : '', fer = / feriados? /.test(x) ? ' Em feriado pode mudar: confirme com a gente antes.' : '';
-    return { say: (m.open ? shut + (!shut && / (hoje|aberto|abertos|aberta|abertas|agora|ja|atendendo|funcionando) /.test(x) ? 'Sim, estamos atendendo hoje! 😉 ' : '') + c.HOURS : shut + c.closedText) + fer };
+    return { say: (m.open ? shut + (!shut && / (hoje|aberto|abertos|aberta|abertas|agora|ja|atendendo|funcionando) /.test(x) ? 'Sim, estamos atendendo hoje! 😉 ' : '') + c.HOURS : shut + c.closedText + ' ' + c.HOURS) + fer };
   }
   if (p.status && !/ quanto (custa|e|fica) /.test(x)) return null; // prazo e "cade meu pedido" tem tratamento proprio
   if (active && move) return null;
@@ -78,7 +78,7 @@ function duvida(text, c) {
   if (has('cartao') || (has('pagar') && q)) return { say: 'Aceitamos *Pix* ou *dinheiro*. Cartão e vale, não. 😉' };
   if (has('entrega') && !/\d/.test(p.address || '') && (q || / (taxas?|frete) /.test(x))) return { say: DEL };
   if (has('onde') && !p.sameAddr && (q || !/ (vou|vamos) /.test(x))) return { say: 'Estamos na *Rua Verso, 29 B, Vila dos Andrades*. Pode pedir por aqui e retirar no local.' };
-  if (has('tamanho') && (q || !p.hasOrderData)) return { say: 'É um tamanho só: marmita de *½ kg* por *R$ 10*.' };
+  if (has('tamanho') && (q || !p.hasOrderData)) return { say: 'É um tamanho só: *meio quilo*, por *R$ 10*.' };
   if (order) return null;
   if (has('preco')) return { say: PRE };
   if (/ (tem|ainda tem|vai ter) marmita (hoje |ainda )?$/.test(x)) return m.open ? { say: active ? c.menuText : c.hello, full: !active } : { say: c.closedText };
@@ -91,7 +91,7 @@ function duvida(text, c) {
 const Q = "(?:voc[eê]s?|vcs?|onde|aceitam?|o que|oq|qual|quais|quanto|qto|que horas|tem|vem|vai (?:talher|garfo)|demora|se (?:entregam?|tem|aceitam?|voc[eê]s?|vcs?)|d[aá] pra|passa|faz|fazem)(?![\\wà-ú])";
 const partes = (t) => String(t).split(new RegExp('(?<=\\?)\\s+|\\n+|[,;.!]\\s+(?=' + Q + ')|\\s+(?:e|mas|tb|também)\\s+(?=' + Q + ')', 'i')).map((x) => x.trim()).filter(Boolean);
 const OI = (t) => T.oi.test(norm(t)), quer = (t) => ASK.test(norm(t).replace(/^ se /, ' ')) || /\?\s*$/.test(t);
-const PRE = 'A marmita (½ kg) é *R$ 10*. Suco natural R$ 3 (2 por R$ 5). Entrega de R$ 2 a R$ 5, conforme o endereço.';
-const TAXA = 'A entrega custa de *R$ 2 a R$ 5*, conforme a distância. A cozinha vê o seu endereço e eu te passo o valor certo *antes de você pagar*.';
-const DEL = 'Fazemos entrega aqui na região, sim! A taxa é de *R$ 2 a R$ 5*, conforme o endereço. Me manda a rua, o número e o bairro junto com o pedido, que a cozinha confirma.';
+const PRE = 'Todas as nossas marmitas são *R$ 10*.\n\nSe quiser suco também, sai *R$ 3* cada ou *2 por R$ 5*. Temos manga e goiaba.';
+const TAXA = 'A entrega custa de *R$ 2 a R$ 5*, conforme a distância. Me manda a rua e o número que eu te falo quanto fica.';
+const DEL = 'Entregamos sim, aqui na região! Custa de *R$ 2 a R$ 5*, conforme a distância. Me manda a rua e o número que eu te falo quanto fica.';
 module.exports = { partes, quer, OI, DEL, duvida, norm, dayOf };

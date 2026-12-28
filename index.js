@@ -29,7 +29,7 @@ async function send(jid, text, mine, staff) { // staff: a equipe escreveu na tel
   await sock.sendMessage(jid, { text }, { messageId }); await sock.sendPresenceUpdate('paused', jid).catch(() => {});
 }
 const H = makeHandler({
-  api, bot, active, stat, wait: 6000, now: Date.now, send,
+  api, bot, ensaio: require('./ensaio')(api), active, stat, wait: 6000, now: Date.now, send,
   normalize: (m) => (m ? B.normalizeMessageContent(m) : null),
   pnOf: async (lid) => { const pn = await sock.signalRepository.lidMapping.getPNForLID(lid); return pn ? B.jidNormalizedUser(pn) : null; },
   remember: (phone, jid) => { if (jids[phone] !== jid) { jids[phone] = jid; writeJ('contatos.json', jids); } },

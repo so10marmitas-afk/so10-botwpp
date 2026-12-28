@@ -35,6 +35,8 @@ function makeHandler(deps) {
 
   async function answer(b) { // b: { phone, jid, name, text, kind }
     if (!deps.active()) return;
+    const te = deps.ensaio && b.kind === 'text' ? await deps.ensaio.msg(b) : null; // #ensaio: conversa de teste, sem pedido
+    if (te) { for (const r of te) { await deps.send(b.jid, r, mine); await safe(api.log({ phone: b.phone, dir: 'bot', kind: 'text', text: r })); } return; }
     if (/^id/.test(b.phone)) return safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'O WhatsApp não mostrou o número deste cliente. Responda por aqui e peça o telefone.' }));
     if (await api.isBlocked(b.phone)) return;
     const who = api.owner ? await api.owner(b.phone) : { staff: await api.withStaff(b.phone) }; if (who.back) bot.release(b.phone, who.back);
@@ -88,6 +90,7 @@ function makeHandler(deps) {
       if (await api.withStaff(t.phone)) { bot.forget(t.phone); continue; }
       await inOrder(t.phone, async () => { await deps.send(jidOf(t.phone), t.text, mine); await safe(api.log({ phone: t.phone, dir: 'bot', kind: 'text', text: t.text })); });
     }
+    if (deps.ensaio) for (const t of await deps.ensaio.tick()) { const j = jidOf(t.phone); if (j && !buf.has(t.phone)) await inOrder(t.phone, async () => { await deps.send(j, t.text, mine); await safe(api.log({ phone: t.phone, dir: 'bot', kind: 'text', text: t.text })); }); }
     if (deps.saved) deps.saved();
   }
   // manda o que a equipe escreveu na tela Conversas (chamado a cada 2 s)

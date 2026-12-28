@@ -19,7 +19,9 @@ function estima(endereco) {
   if (tipo && c.some((e) => e.tipo === tipo)) c = c.filter((e) => e.tipo === tipo);
   const res = c.map((e) => { if (typeof R[e.k] === 'number') return { m: R[e.k], s: 0 }; const [h, ...v] = R[e.k]; if (h) return null; let m = null; for (let i = 0; i < v.length; i += 4) { const d = Math.abs(v[i] - Math.floor(num / 100)); if (!m || d < m.d) m = { d, x: v[i + 1] * 10, y: v[i + 2] * 10, m: Math.hypot(v[i + 1], v[i + 2]) * 10, s: v[i + 3] * 10 }; } return m && m.d <= 3 && m.s <= 900 ? m : null; });
   if (!res.length || res.some((x) => !x)) return null;
+  const perto = / (andrades|imirim|cachoeirinha|casa verde|limao|mandaqui|lauzane|almanara|vila amelia|vila prado|penteado|jardim peri|santa teresinha) /.test(' ' + norm(endereco) + ' ');
   const f = res.map((x) => { const m = x.m * VOLTA, z = ZONAS.find(([lim]) => m <= lim); return { km: Math.round(m / 100) / 10, ...(x.x === undefined ? {} : { x: x.x, y: x.y }), ...(z ? { taxa: z[1] } : x.m > 3000 ? { longe: true } : { taxa: 500 }) }; });
+  if (perto && f.some((x) => x.longe)) return null; // rua de nome repetido: a pessoa disse um bairro daqui
   return f.every((x) => x.taxa === f[0].taxa) ? f.sort((x, y) => x.km - y.km)[0] : null;
 }
 const nota = (e) => (e ? `Mapa: ${e.longe ? 'LONGE' : 'R$ ' + e.taxa / 100} (${String(e.km).replace('.', ',')} km)` : ''), semNota = (t) => String(t || '').replace(/(?:\. )?Mapa: (?:LONGE|R\$ \d) \([\d,]+ km\)/g, '').replace(/^\. /, '');
