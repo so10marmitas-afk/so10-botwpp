@@ -103,4 +103,9 @@ async function cleanMedia(days = 7) { // guarda uma semana
   } return n;
 }
 const withStaff = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=meta&order=id.desc&limit=1`); return !!(r && r[0] && r[0].meta.by === 'equipe'); };
-module.exports = { phoneReply, owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+// pediu (site, balcao, WhatsApp) ou conversou hoje? Usado para nao mandar divulgacao
+const falouHoje = async (phone) => {
+  const [o, l] = await Promise.all([rest(`orders?phone=eq.${phone}&day=eq.${today()}&select=id&limit=1`), rest(`bot_log?phone=eq.${phone}&dir=in.(in,human)&at=gte.${today()}T00:00:00-03:00&select=id&limit=1`)]);
+  return !!(o && o[0]) || !!(l && l[0]);
+};
+module.exports = { falouHoje, phoneReply, owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };

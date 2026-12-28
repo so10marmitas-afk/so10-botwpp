@@ -56,7 +56,8 @@ module.exports = function (deps) {
       if (hora(now()) >= 14 || hora(now()) < 9) return parar('Parou às 14h.'); if (hoje() >= MAX_DIA) return parar('Chegou no limite de ' + MAX_DIA + ' por dia.');
       let k; while ((k = d.fila.shift()) && !(d.c[k] && pode(d.c[k]))); // conversou hoje enquanto esperava: pula
       if (!k) return parar('Terminou.');
-      const c = d.c[k]; let bl; try { bl = await deps.bloqueado(k); } catch (e) { d.fila.unshift(k); d.prox = now() + 30e3; return; } // sem internet: espera
+      if (/@lid$/.test(k)) { const pn = await deps.numero(k).catch(() => null); if (fone(pn)) { liga(k, pn); k = fone(pn); if (!pode(d.c[k])) { grava(); return; } } }
+      const c = d.c[k]; let bl; try { bl = await deps.bloqueado(k); if (!bl && /^\d+$/.test(k) && await deps.falouHoje(k)) { c.ult = now(); bl = true; } if (!pode(c)) bl = true; } catch (e) { d.fila.unshift(k); d.prox = now() + 30e3; return; } // sem internet: espera
       if (bl) { grava(); return; }
       c.env = now(); c.resp = false; d.env = d.env.filter((t) => now() - t < 2 * DIA).concat(now()); d.n++; d.prox = now() + 42e3 + rnd() * 34e3 + (d.n % 5 === 0 ? rnd() * 40e3 : 0); grava(); // marca antes: na duvida nao manda duas vezes
       try { await deps.enviar(c.jid, monta(d.textos[Math.floor(rnd() * d.textos.length)], c), d.comImg ? imagem() : null); d.erros = 0; } catch (e) { if (++d.erros >= 3) return parar('Parou: o WhatsApp recusou 3 envios seguidos.'); }

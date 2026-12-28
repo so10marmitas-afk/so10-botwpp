@@ -28,7 +28,7 @@ async function send(jid, text, mine, staff, img) { // staff: a equipe escreveu n
   await sock.sendPresenceUpdate('composing', jid).catch(() => {}); await sleep(staff ? 400 : 900 + Math.random() * 1300);
   await sock.sendMessage(jid, img ? { image: Buffer.from(img.jpg, 'base64'), caption: text, mimetype: 'image/jpeg', jpegThumbnail: img.mini || '', ...(img.w && img.h ? { width: img.w, height: img.h } : {}) } : { text }, { messageId }); await sock.sendPresenceUpdate('paused', jid).catch(() => {});
 }
-const divulga = require('./divulga')({ ler: () => readJ('clientes.json', null), gravar: (d) => writeJ('clientes.json', d), pronto: () => ready, texto: (m) => textOf(B.normalizeMessageContent(m.message) || {}), bloqueado: (f) => api.isBlocked(f), enviar: (jid, t, img) => send(jid, t, H.mine, true, img) });
+const divulga = require('./divulga')({ ler: () => readJ('clientes.json', null), gravar: (d) => writeJ('clientes.json', d), pronto: () => ready, texto: (m) => textOf(B.normalizeMessageContent(m.message) || {}), bloqueado: (f) => api.isBlocked(f), falouHoje: (f) => api.falouHoje(f), numero: async (lid) => { const pn = await sock.signalRepository.lidMapping.getPNForLID(lid).catch(() => null); return pn ? B.jidNormalizedUser(pn) : null; }, enviar: (jid, t, img) => send(jid, t, H.mine, true, img) });
 setInterval(() => divulga.passo().catch((e) => console.error('divulgacao', e.message)), 3000);
 const H = makeHandler({
   divulga,
