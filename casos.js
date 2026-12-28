@@ -83,6 +83,19 @@ module.exports = [
     ['Troca antes de confirmar', [F, 'ok mas troca o frango por omelete', 'sim'], { pedidos: 1, itens: { omelete: 2 } }],
     ['Cancela antes de confirmar', [F, 'deixa pra lá'], { pedidos: 0, diz: /cancelado/ }]
   ]],
+  ['Mensagens de verdade, 28/12', [
+    ['Horário sozinho', ['1 frango', '12 :00', 'não', 'retirar', 'pix', 'sim'], { pedidos: 1, obs: /para 12h/ }],
+    ['Horário dito com educação', ['1 omelete', 'Por favor, se não for um incomodo para as 13h pode ser'], { pedidos: 0, diz: /Certo, _para 13h_/ }],
+    ['11:00 depois do endereço', ['1 omelete', 'Rua domiciano Ribeiro 494', '11:00', 'pix', 'sim'], { pedidos: 1, onde: 'Rua domiciano Ribeiro 494', obs: /para 11h/ }],
+    ['Recado para o motoboy', ['1 omelete', 'não', 'Rua domiciano Ribeiro 494', 'Vcs avisa quando estiver vindo pq a casa é lá em baixo', 'pix', 'sim'], { pedidos: 1, obs: /avisa quando/ }],
+    ['Taxa que a equipe já cobrou', ['1 omelete', 'não', 'Rua domiciano Ribeiro 494', 'pix'], { pedidos: 0, diz: /R\$ 12\*, com entrega de R\$ 2/ }],
+    ['Número antes da rua', ['1 omelete', 'não', 'entrega', '954 João dos Santos Abreu', 'pix'], { pedidos: 0, diz: /R\$ 12\*, com entrega de R\$ 2/ }],
+    ['Mesmo prato na frase e na lista por nome', ['Bom dia\n\nHoje vamos de omelete\n\nLucas: omelete'], { pedidos: 0, diz: /1x Omelete\*/ }],
+    ['Dois nomes, dois pratos iguais', ['Lucas: omelete\nAna: omelete'], { pedidos: 0, diz: /2x Omelete\*/ }],
+    ['Só conversa não repete a pergunta', ['1 omelete', 'Tudo em paz gracas a Deus'], { pedidos: 0, nao: /Tudo/ }],
+    ['Deu certo o pedido?', ['1 omelete', 'não', 'retirar', 'pix', 'sim', 'Eu pedi uma pelo robô n sei se deu certo'], { pedidos: 1, diz: /1x Omelete\) está na cozinha/ }],
+    ['Aberto hoje? já mostra o cardápio', ['Bom dia ta funcionando hoje?'], { pedidos: 0, diz: /Atendemos hoje das .10h30 às 14h30.*Hoje tem/s }]
+  ]],
   ['Suco', [
     ['Oferece suco e o cliente quer', ['2 frango', '1', '2', '1', '1'], { pedidos: 1, itens: { ...F2, manga: 1 } }],
     ['Oferece suco e o cliente não quer', ['2 frango', 'não obrigado', 'vou buscar', 'pix', 'sim'], { pedidos: 1, itens: F2 }],
@@ -114,7 +127,7 @@ module.exports = [
     ['Prato que não existe', ['quero uma feijoada'], { pedidos: 0, diz: /não tenho aqui/ }],
     ['Pergunta onde fica', ['qual o endereço de vocês?'], { pedidos: 0, diz: /Rua Verso/ }],
     ['Quanto tempo demora', ['quanto tempo demora?'], { pedidos: 0, equipe: /prazo/ }],
-    ['Cadê meu pedido', [F, 'sim', 'cadê meu pedido?'], { pedidos: 1, diz: /#11\* está/ }],
+    ['Cadê meu pedido', [F, 'sim', 'cadê meu pedido?'], { pedidos: 1, diz: /#11\* \(2x Frango ao molho\) está/ }],
     ['Pergunta que o robô não sabe', ['2 frango', 'a comida é apimentada?'], { pedidos: 0, equipe: /apimentada/ }],
     ['Pedido para amanhã', ['quero 2 frango para amanhã'], { pedidos: 0, equipe: /OUTRO DIA/ }],
     ['Pede fiado ou desconto', ['2 frango, posso pagar depois?'], { pedidos: 0, equipe: /especial/ }],
