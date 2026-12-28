@@ -104,7 +104,7 @@ async function ouvir(phone, media) {
     try {
       const r = await fetch((process.env.SITE_URL || 'https://so10marmitas.com.br') + '/api/ouvir', { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ media }), signal: AbortSignal.timeout(40000) });
       const j = await r.json().catch(() => ({})); if (r.ok) { const t = String(j.text || '').trim(); if (t && !LIXO.test(t)) await log({ phone, dir: 'note', kind: 'transcricao', text: t, meta: { de: media } }); return t; }
-      e = new Error('ouvir ' + r.status + ' ' + (j.error || '') + ' ' + (j.detalhe || '')); if (r.status < 500) break;
+      e = new Error('ouvir ' + r.status + ' ' + (j.error || '') + ' ' + (j.detalhe || '')); if (r.status < 500 && r.status !== 405) break; // 405: o site acabou de ser atualizado
     } catch (x) { e = x; }
   } throw e;
 }

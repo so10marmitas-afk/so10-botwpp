@@ -18,4 +18,6 @@ f = conv([{ voz: 'Quero um frango assado.' }, ['in', 'mais 1 omelete']]); eq('fa
 f = conv([{ voz: 'Então é um frango assado e uma omelete.' }, { voz: 'Traz dois frango assado e a omelete.' }, ...FIM]); eq('dois audios com pedido: nao libera', [f.ready, f.falta.includes('conferir a quantidade')], [false, true]);
 f = conv([['in', '2 omelete'], { voz: 'O suco pode ser de manga.' }]); eq('suco no audio nao apaga o prato', [f.dishes, f.drinks], [{ omelete: 2 }, { manga: 1 }]);
 f = conv([{ voz: 'Uma carne moída com ovo.' }]); eq('adicional falado', [f.dishes, f.ext], [{ carne: 1 }, { ovo: 1 }]);
+f = conv([{ voz: 'O meu frango assado, o frango ao molho e a carne moída.' }, ...FIM]); eq('prato que nao tem hoje: avisa', [f.dishes, f.ready, f.falta.includes('ver o que não tem hoje')], [{ frango: 1, carne: 1 }, false, true]);
+f = conv([{ voz: 'Um frango assado e duas coca-lata.' }]); eq('refrigerante: avisa', f.falta.includes('ver o que não tem hoje'), true);
 console.log(bad ? bad + ' FALHARAM' : 'audio: TUDO OK'); process.exit(bad ? 1 : 0);

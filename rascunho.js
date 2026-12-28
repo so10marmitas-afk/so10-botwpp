@@ -59,6 +59,9 @@ function build(msgs, ctx, since) {
       var tem = Object.keys(ini.vd || {}).length || Object.keys(ini.vs || {}).length; if (tem && (sum(ini.d) || (Object.keys(ini.vs || {}).length && sum(ini.s)))) f.dobro = true;
       [['dishes', 'd'], ['drinks', 's'], ['ext', 'x']].forEach(function (k) { var o = ini[k[1]], v = ini['v' + k[1]] || {}; Object.keys(v).forEach(function (q) { o[q] = Math.max(o[q] || 0, v[q]); }); f[k[0]] = o; });
       if (tem) { velho = true; f.vozItens = true; }
+      // falou de algo que nao tem hoje (frango ao molho, bisteca, coca): nao deixa sumir calado
+      var hoje = ctx.dishes.concat(ctx.extras || []).map(function (d) { return d.name; }).join(' ').toLowerCase(), fora = (voz.toLowerCase().match(/ao molho|bisteca|parmegiana|strogonoff|estrogonofe|feijoada|costela|peixe|lasanha|coca|refri\w*|guaran[aá]|[aá]gua/g) || []).filter(function (w, i, a) { return hoje.indexOf(w) < 0 && a.indexOf(w) === i; });
+      if (fora.length) { f.fora = true; f.warn.push('Falou em “' + fora.join('”, “') + '”, que não tem hoje. Confira com o cliente.'); }
       var nm = /\b(\d{1,2}|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s+marmit/i.exec(voz), N = { duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 }; if (tem && nm) { nm = +nm[1] || N[nm[1].toLowerCase()]; if (nm > sum(f.dishes)) f.said = nm; }
     }
   });
@@ -87,7 +90,7 @@ function build(msgs, ctx, since) {
   var q = f.falta = [], ad = String(f.address || ctx.address || '').trim();
   if (f.fee && f.delivery === null) f.delivery = true;
   if (f.delivery !== false && !f.address && ctx.address && f.delivery) { f.address = ad; f.addrOld = true; }
-  if (!sum(f.dishes)) q.push('os pratos'); if (f.any) q.push('o sabor do suco'); if (f.audio) q.push('ouvir o áudio'); if (f.dobro) q.push('conferir a quantidade'); if (/adicional/.test(f.obs)) q.push('o valor do adicional');
+  if (!sum(f.dishes)) q.push('os pratos'); if (f.any) q.push('o sabor do suco'); if (f.audio) q.push('ouvir o áudio'); if (f.dobro) q.push('conferir a quantidade'); if (f.fora) q.push('ver o que não tem hoje'); if (/adicional/.test(f.obs)) q.push('o valor do adicional');
   if (f.said > sum(f.dishes)) q.push('conferir a quantidade'); if (amb) q.push('qual prato é');
   if (f.delivery === null || (f.delivery === false && (loose || f.address))) q.push('se é entrega ou retirada'); if (f.delivery && !/[a-zà-ú]{3}/i.test(f.address)) q.push('o endereço'); if (!f.pay) q.push('o pagamento');
   if (f.delivery && !f.fee) q.push('a taxa'); if (f.total && f.count && f.delivery !== null && f.total !== pr + (f.fee || 0)) q.push('o total não bate');
