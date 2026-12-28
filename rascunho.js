@@ -8,9 +8,9 @@ function build(msgs, ctx, since) {
   var P = require('./parser'), start = 0, dia = new Date(); dia.setHours(0, 0, 0, 0); var limit = Math.max(Date.now() - 12 * 3600e3, dia.getTime());
   msgs.forEach(function (m, i) { if ((m.meta && (m.meta.order || m.meta.skip)) || (since && new Date(m.at) <= new Date(since))) start = i + 1; });
   var f = { dishes: {}, drinks: {}, delivery: null, address: '', name: '', pay: null, change: null, obs: '', ext: {}, warn: [], first: 0, mark: 0, markAt: '', lastAt: '' }, loose = '', menu = {}, ask = '', amb = false, pr = 0;
-  var tr = {}, velho = false; msgs.forEach(function (m) { if (m.kind === 'transcricao' && m.meta && m.meta.de) tr[m.meta.de] = m.text; });
+  var tr = {}, pv = {}, velho = false; msgs.forEach(function (m) { if (m.kind === 'transcricao' && m.meta && m.meta.de) tr[m.meta.de] = m.text; if (m.kind === 'pedido_voz' && m.meta && m.meta.ped) pv[m.meta.de] = m.meta.ped; });
   msgs.slice(start).forEach(function (m) {
-    var voz = m.kind === 'audio' && m.dir === 'in' && (m.tr || (m.meta && tr[m.meta.media])), ini = null; if (voz) m = Object.assign({}, m, { kind: 'text', text: voz });
+    var voz = m.kind === 'audio' && m.dir === 'in' && (m.tr || (m.meta && tr[m.meta.media])), ini = null, ped = voz && (m.ped || (m.meta && pv[m.meta.media])); if (voz) m = Object.assign({}, m, { kind: 'text', text: voz });
     if (m.dir !== 'note') f.lastAt = m.at;
     if (m.dir === 'human') { // a equipe mandou a chave Pix e o total ("12"): o pedido esta combinado
       if (new Date(m.at).getTime() < limit) return; menu = {}; ask = ''; f.team = true;
@@ -29,6 +29,7 @@ function build(msgs, ctx, since) {
     else if (velho && !/\b(mais|tamb[eé]m|acrescenta|adiciona|e um|e uma)\b/i.test(m.text || '') && Object.keys(P.parse(String(m.text || ''), ctx).items).length) { f.dishes = {}; f.drinks = {}; f.ext = {}; f.said = f.un = f.any = 0; velho = false; f.vozItens = false; f.dobro = false; } // falou e depois escreveu: vale o escrito
     var ls = String(m.text || '').split('\n').filter(function (l) { return l.trim(); }), comQ = ls.filter(function (l) { return /^\s*(\d{1,2}|uma?|dois|duas|tr[eê]s|quatro|cinco)\s+[a-zà-ú]/i.test(l) && Object.keys(P.parse(l, ctx).items).length; });
     if (comQ.length > 1 && !voz) ls = [comQ.join('\n')].concat(ls.filter(function (l) { return comQ.indexOf(l) < 0; })); // lista com quantidade em cada linha: soma tudo junto
+    if (ped) { ls = []; falado(f, ped, ini, ctx, voz); }
     ls.forEach(function (line) {
       if (!line.trim()) return;
       var pick = /^\s*(\d)[\uFE0F\u20E3]*\s*[-.)]*\s*$/.exec(line); if (pick && menu[pick[1]]) line = /^(um de cada|uno de cada)/i.test(menu[pick[1]]) ? 'goiaba e manga' : menu[pick[1]].replace(/^(sim|sí|não|no),.*/i, 'ok');
@@ -60,7 +61,7 @@ function build(msgs, ctx, since) {
       [['dishes', 'd'], ['drinks', 's'], ['ext', 'x']].forEach(function (k) { var o = ini[k[1]], v = ini['v' + k[1]] || {}; Object.keys(v).forEach(function (q) { o[q] = Math.max(o[q] || 0, v[q]); }); f[k[0]] = o; });
       if (tem) { velho = true; f.vozItens = true; }
       // falou de algo que nao tem hoje (frango ao molho, bisteca, coca): nao deixa sumir calado
-      var hoje = ctx.dishes.concat(ctx.extras || []).map(function (d) { return d.name; }).join(' ').toLowerCase(), fora = (voz.toLowerCase().match(/ao molho|bisteca|parmegiana|strogonoff|estrogonofe|feijoada|costela|peixe|lasanha|coca|refri\w*|guaran[aá]|[aá]gua/g) || []).filter(function (w, i, a) { return hoje.indexOf(w) < 0 && a.indexOf(w) === i; });
+      var hoje = ctx.dishes.concat(ctx.extras || []).map(function (d) { return d.name; }).join(' ').toLowerCase(), fora = ped ? [] : (voz.toLowerCase().match(/ao molho|bisteca|parmegiana|strogonoff|estrogonofe|feijoada|costela|peixe|lasanha|coca|refri\w*|guaran[aá]|[aá]gua/g) || []).filter(function (w, i, a) { return hoje.indexOf(w) < 0 && a.indexOf(w) === i; });
       if (fora.length) { f.fora = true; f.warn.push('Falou em “' + fora.join('”, “') + '”, que não tem hoje. Confira com o cliente.'); }
       var nm = /\b(\d{1,2}|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez)\s+marmit/i.exec(voz), N = { duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 }; if (tem && nm) { nm = +nm[1] || N[nm[1].toLowerCase()]; if (nm > sum(f.dishes)) f.said = nm; }
     }
@@ -75,7 +76,7 @@ function build(msgs, ctx, since) {
   if (f.obs) f.warn.push('Observação do cliente: ' + f.obs + '.');
   f.count = sum(f.dishes) + sum(f.drinks);
   // combinado no WhatsApp: a equipe passou o total ou a chave, ou respondeu e ja se sabe o que e e como paga
-  f.deal = (f.count || !start) && !!(f.total || (f.key && (f.count || f.audio)) || (f.proof && f.team && (f.count || (f.audio && !since))) || (f.team && f.count && f.pay) || (f.vozItens && sum(f.dishes)));
+  f.deal = (f.count || !start) && !!(f.total || (f.key && (f.count || f.audio)) || (f.proof && f.team && (f.count || (f.audio && !since))) || (f.team && f.count && f.pay) || (f.vozItens && sum(f.dishes)) || f.vozFora);
   if (f.total && f.count) { // o total que a equipe falou diz quanto e a entrega
     ctx.dishes.forEach(function (d) { pr += (f.dishes[d.slug] || 0) * d.price_cents; }); var nd = sum(f.drinks), d0 = ctx.drinks[0]; if (nd) pr += Math.floor(nd / 2) * ((d0 && d0.pair_price_cents) || 500) + (nd % 2) * ((d0 && d0.price_cents) || 300);
     (ctx.extras || []).forEach(function (x) { pr += (f.ext[x.slug] || 0) * x.price_cents; });
@@ -83,14 +84,14 @@ function build(msgs, ctx, since) {
     if (fee > 0 && fee <= 500 && f.delivery !== false) { f.fee = fee; if (/adicional/.test(f.obs)) { f.fee = null; f.warn.push('Tem adicional no pedido: confira quanto é a entrega.'); } }
     else if (fee) f.warn.push('A equipe falou R$ ' + (f.total / 100).toFixed(2).replace('.', ',') + ', mas os itens dão R$ ' + (pr / 100).toFixed(2).replace('.', ',') + '. Confira.');
   }
-  if (f.deal && !f.count) f.warn.push('Não entendi os itens: escolha os pratos olhando a conversa.');
+  if (f.deal && !f.count && !f.vozFora) f.warn.push('Não entendi os itens: escolha os pratos olhando a conversa.');
   if (f.proof) f.warn.push('Mandou foto ou comprovante: confira se o Pix caiu.');
   f.warn = f.warn.filter(function (w, i, a) { return a.indexOf(w) === i; });
   // completo: da para mandar para a cozinha sem ninguem mexer. Se faltar algo, f.falta diz o que
   var q = f.falta = [], ad = String(f.address || ctx.address || '').trim();
   if (f.fee && f.delivery === null) f.delivery = true;
   if (f.delivery !== false && !f.address && ctx.address && f.delivery) { f.address = ad; f.addrOld = true; }
-  if (!sum(f.dishes)) q.push('os pratos'); if (f.any) q.push('o sabor do suco'); if (f.audio) q.push('ouvir o áudio'); if (f.dobro) q.push('conferir a quantidade'); if (f.fora) q.push('ver o que não tem hoje'); if (/adicional/.test(f.obs)) q.push('o valor do adicional');
+  if (!sum(f.dishes)) q.push('os pratos'); if (f.any) q.push('o sabor do suco'); if (f.audio) q.push('ouvir o áudio'); if (f.dobro) q.push('conferir a quantidade'); if (f.fora) q.push('ver o que não tem hoje'); if (f.incerto) q.push('conferir com o áudio'); if (f.rua) q.push('confirmar a rua'); if (/adicional/.test(f.obs)) q.push('o valor do adicional');
   if (f.said > sum(f.dishes)) q.push('conferir a quantidade'); if (amb) q.push('qual prato é');
   if (f.delivery === null || (f.delivery === false && (loose || f.address))) q.push('se é entrega ou retirada'); if (f.delivery && !/[a-zà-ú]{3}/i.test(f.address)) q.push('o endereço'); if (!f.pay) q.push('o pagamento');
   if (f.delivery && !f.fee) q.push('a taxa'); if (f.total && f.count && f.delivery !== null && f.total !== pr + (f.fee || 0)) q.push('o total não bate');
@@ -98,6 +99,27 @@ function build(msgs, ctx, since) {
   // sozinho, o robo so manda se a equipe digitou o total, a conta fecha e o cliente seguiu (comprovante no Pix)
   f.auto = f.ready && !f.voz && !!f.total && f.team && (f.pay === 'pix' ? !!f.proof : !!f.ok);
   return f;
+}
+// pedido que as IAs montaram a partir da fala. So entra o que existe no cardapio; o resto vira aviso
+function falado(f, ped, ini, ctx, voz) {
+  var tem = function (l, k) { return (l || []).filter(function (x) { return x.slug === k; })[0]; }, nome = function (k) { return (ped.nomes && ped.nomes[k]) || k.replace(/-/g, ' '); }, fora = [], ft = {}, obs = [], v = { d: {}, s: {}, x: {} }, tot = 0;
+  ped.marmitas.forEach(function (x) {
+    var d = tem(ctx.dishes, x.prato), ex = []; tot += x.qtd; if (!d) { var g = ft[x.prato] = ft[x.prato] || { n: 0, o: [] }; g.n += x.qtd; if (x.obs) g.o.push(x.qtd + ' ' + x.obs); return; }
+    v.d[x.prato] = (v.d[x.prato] || 0) + x.qtd; (x.adicionais || []).forEach(function (a) { var e = tem(ctx.extras, a.id); if (e) v.x[a.id] = (v.x[a.id] || 0) + a.qtd * x.qtd; else f.incerto = true; ex.push('com ' + (a.qtd > 1 ? a.qtd + ' ' : '') + (e ? e.name : nome(a.id)).toLowerCase() + (x.qtd > 1 ? ' em cada' : '')); });
+    var o = [x.obs].concat(ex).filter(Boolean).join(', '); if (o) obs.push(x.qtd + 'x ' + d.name + ': ' + o);
+  });
+  ped.sucos.forEach(function (x) { if (tem(ctx.drinks, x.id)) v.s[x.id] = (v.s[x.id] || 0) + x.qtd; else fora.push(x.qtd + 'x ' + nome(x.id)); });
+  Object.keys(ft).forEach(function (k) { fora.push(ft[k].n + 'x ' + nome(k) + (ft[k].o.length ? ' (' + ft[k].o.join(', ') + ')' : '')); });
+  (ped.fora || []).forEach(function (x) { fora.push(x.qtd + 'x ' + x.nome); });
+  ini.vd = v.d; ini.vs = v.s; ini.vx = v.x;
+  if (ped.pedido && fora.length) { f.fora = true; f.vozFora = true; f.naoTem = 'Pediu ' + fora.join(', ') + ', que não tem hoje. Combine com o cliente.'; f.warn.push(f.naoTem); }
+  if (obs.length) f.obs = (f.obs ? f.obs + ', ' : '') + obs.join('; ');
+  if (ped.pedido && ped.duvida) { f.incerto = true; f.warn.push(ped.duvida.charAt(0).toUpperCase() + ped.duvida.slice(1).replace(/[.]*$/, '.')); }
+  if (ped.pedido && !ped.certeza) f.incerto = true;
+  if (/outr[ao]s? \S+ (?:marmitas? )?norma/i.test(voz) && tot < 4) f.incerto = true;
+  if (ped.entrega !== null && ped.entrega !== undefined) f.delivery = ped.entrega; if (ped.pagamento) f.pay = ped.pagamento; if (ped.troco) f.change = ped.troco * 100;
+  var n = (/\d{1,5}/.exec(ped.endereco || '') || [])[0]; if (ped.endereco && ped.entrega !== false && (!n || voz.replace(/\./g, '').indexOf(n) >= 0)) { f.address = ped.endereco; f.delivery = true; if (ped.ouvi) { f.rua = true; f.warn.push('No áudio ouvi “' + ped.ouvi + '”. Confirme a rua.'); } }
+  if (ped.nome && ped.nome.split(' ').some(function (w) { return w.length > 2 && voz.toLowerCase().indexOf(w.toLowerCase()) >= 0; })) f.name = ped.nome;
 }
 // a transcricao vem corrida: separa em frases para o leitor de pedidos
 function frases(t) { return String(t).replace(/([.!?…]+)\s+/g, '$1\n'); }
