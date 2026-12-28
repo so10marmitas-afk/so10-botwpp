@@ -23,6 +23,7 @@ function mediaOf(kind, m) {
 }
 const secs = (t) => Number(t && t.low !== undefined ? t.low : t) || 0;
 
+const R = require('./rascunho');
 // deps: { api, bot, active(), normalize(content), pnOf(lid), send(jid,text), remember(phone,jid), wait, stat, now() }
 function makeHandler(deps) {
   const { api, bot, stat } = deps, seen = new Set(), mine = new Set(), buf = new Map(), chain = new Map();
@@ -45,7 +46,10 @@ function makeHandler(deps) {
     if (await api.isBlocked(b.phone)) return;
     const who = api.owner ? await api.owner(b.phone) : { staff: await api.withStaff(b.phone) }; if (who.back) bot.release(b.phone, who.back);
     if (who.staff) { bot.forget(b.phone); return; } // equipe assumiu: esquece o pedido pela metade, para nao duplicar
-    const res = await bot.onMessage({ phone: b.phone, name: b.name, text: b.text, kind: b.kind });
+    let falou = ''; // audio curto e claro vale como texto; o resto o robo pede para escrever
+    if (b.kind === 'audio' && b.ouviu && api.menu) { const t = await Promise.race([b.ouviu, new Promise((r) => setTimeout(r, 20e3, ''))]); if (typeof t === 'string' && t) { const c = await api.menu().catch(() => null); if (c && c.open && R.simples(t, c)) falou = t; } }
+    const res = await bot.onMessage({ phone: b.phone, name: b.name, text: falou ? R.frases(falou).replace(/\n/g, ' ') : b.text, kind: falou ? 'text' : b.kind });
+    if (falou && res.replies[0]) res.replies[0] = '🎤 Ouvi seu áudio. Confere se é isso. Da próxima, *escrever* é mais rápido 😉\n\n' + res.replies[0];
     if (res.order) await safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'Pedido #' + res.order.number + ' criado pelo robô', meta: { order: res.order.number } }));
     if (res.asked) await safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'Pedido #' + res.asked.number + ': cliente pediu para mudar, esperando a cozinha. ' + res.change, meta: { order: res.asked.number } }));
     for (const r of res.replies) { await deps.send(b.jid, r, mine); await safe(api.log({ phone: b.phone, dir: 'bot', kind: 'text', text: r })); }
@@ -74,7 +78,7 @@ function makeHandler(deps) {
     deps.remember(phone, jid); if (deps.divulga) deps.divulga.visto({ jid: num, lid: jid, meu: !!key.fromMe, at, texto: textOf(m), nome: key.fromMe ? null : msg.pushName });
     const row = { phone, kind, text: textOf(m).slice(0, 2000), at: new Date(at).toISOString() };
     const md = deps.media && n <= 30 && mediaOf(kind, m), file = md && new Date(at).toISOString().slice(0, 10) + '/' + require('crypto').randomUUID() + '.' + md.ext;
-    if (md) deps.media(msg, file, md.type, { phone, kind, meu: !!key.fromMe, age }).catch((e) => { stat.erro = e.message; console.error('midia', e.message); }); // baixa em paralelo, nao atrasa a conversa
+    const ouviu = md && deps.media(msg, file, md.type, { phone, kind, meu: !!key.fromMe, age }).catch((e) => { stat.erro = e.message; console.error('midia', e.message); return ''; }); // baixa em paralelo, nao atrasa a conversa
     if (key.fromMe) { // alguem da equipe respondeu pelo celular: robo se cala nessa conversa
       clearTimeout((buf.get(phone) || {}).t); buf.delete(phone);
       await safe(api.log({ ...row, dir: 'human', ...(md ? { meta: { media: file } } : {}) })); if (age < 10 * 60e3 && api.phoneReply) await safe(api.phoneReply(phone)); if (age < 10 * 60e3) await inOrder(phone, () => bot.onMessage({ phone, fromMe: true })); return;
@@ -84,7 +88,7 @@ function makeHandler(deps) {
     if (/^\d{10,11}$/.test(phone)) await safe(api.touchCustomer(phone, msg.pushName));
     if (age > 10 * 60e3) return; // chegou enquanto o computador estava desligado: fica na tela, o robo nao responde atrasado
     if (n > 30) { if (n === 31) await safe(api.log({ phone, dir: 'note', kind: 'text', text: 'Mensagens demais em pouco tempo: o robô parou de responder este número por alguns minutos.' })); return; }
-    queue({ phone, jid, name: msg.pushName, text: textOf(m), kind });
+    queue({ phone, jid, name: msg.pushName, text: textOf(m), kind, ouviu: kind === 'audio' ? ouviu : null });
   }
   // lembretes de pedido parado (chamado a cada 30 s)
   async function sweep(jidOf) {

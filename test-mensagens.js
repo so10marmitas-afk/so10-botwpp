@@ -52,6 +52,15 @@ function rig(on = true) {
     await m('b1', { audioMessage: { mimetype: 'audio/ogg; codecs=opus', fileLength: 9000 } }); await m('b2', { documentMessage: { mimetype: 'text/html', fileLength: 10 } }); await m('b3', { imageMessage: { mimetype: 'image/jpeg', fileLength: 9e6 } }); await m('b4', { imageMessage: { mimetype: 'image/jpeg', fileLength: { low: 5000 } } }); await wait(30);
     ok(saved.length === 2 && /\.ogg$/.test(saved[0][0]) && /\.jpg$/.test(saved[1][0]) && logs.find((l) => l.kind === 'audio').meta.media === saved[0][0], 'guarda audio e foto; recusa html e arquivo grande');
   }
+  { // audio com o robo ligado: simples vira pedido, dificil pede para escrever, insistiu vai para a equipe
+    const caso = async (falas) => { const sent = [], hand = []; let t = Date.now(), i = 0; const mn = async () => ({ open: true, dishes, drinks, extras: [], sold: {} });
+      const b3 = makeBot({ now: () => t, menu: mn, handoff: async (x) => hand.push(x.reason), lastOrder: async () => null });
+      const h = makeHandler({ api: { menu: mn, log: async () => {}, touchCustomer: async () => {}, isBlocked: async () => false, owner: async () => ({ staff: false, back: 0 }) }, bot: b3, active: () => true, stat: { recebidas: 0, ilegiveis: 0 }, wait: 5, now: () => t, normalize: (m) => m, pnOf: async () => null, remember() {}, media: async () => falas[i], send: async (j, tx) => { sent.push(tx); } });
+      for (; i < falas.length; i++) { await h.upsert({ messages: [{ key: { id: 'v' + i, remoteJid: J }, message: { audioMessage: { mimetype: 'audio/ogg', fileLength: 9000 } }, messageTimestamp: t / 1000 }] }); await wait(40); t += 40e3; } return { sent, hand }; };
+    let a = await caso(['Bom dia, manda dois frango ao molho, por favor.']); ok(a.sent.length === 1 && /Ouvi seu áudio/.test(a.sent[0]) && /2x? .*[Ff]rango/.test(a.sent[0]) && !a.hand.length, 'audio simples: robo entende e confirma ' + (a.sent[0] || '').slice(0, 160).replace(/\n/g, ' / '));
+    a = await caso(['Duas de frango, uma sem macarrão e a outra normal.']); ok(a.sent.length === 1 && /Escreve pra mim/.test(a.sent[0]) && !a.hand.length, 'audio dificil: pede para escrever');
+    a = await caso(['Duas de frango, uma sem macarrão e a outra normal.', 'É isso aí que eu falei, sem macarrão.']); ok(a.hand.length === 1, 'insistiu no audio: equipe'); a = await caso(['']); ok(/Escreve pra mim/.test(a.sent[0]), 'sem transcricao: pede para escrever');
+  }
   const L = C.lines({ ...C.testOrder(), address: 'Rua '.padEnd(90, 'x'), notes: 'sem cebola' }); ok(L.every((l) => l.t.length <= (l.size === 2 ? 16 : 32)), 'comanda cabe em 32 colunas');
   console.log(fails ? fails + ' FALHAS' : 'TUDO OK'); process.exit(fails ? 1 : 0);
 })();

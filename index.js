@@ -41,7 +41,7 @@ const H = makeHandler({
   media: async (msg, name, type, de) => {
     const s = sock; let buf = null;
     for (let i = 0; i < 3 && !buf; i++) { try { buf = await B.downloadMediaMessage(msg, 'buffer', {}, { logger: pino({ level: 'silent' }), reuploadRequest: s.updateMediaMessage }); } catch (e) { if (i === 2) throw e; await sleep(1500 * (i + 1)); } }
-    if (buf && buf.length && buf.length <= 5e6) { await api.saveMedia(name, type, buf); if (de && de.kind === 'audio' && !de.meu && de.age < 6 * 3600e3) await api.ouvir(de.phone, name).catch((e) => console.error('transcricao', e.message)); }
+    if (buf && buf.length && buf.length <= 5e6) { await api.saveMedia(name, type, buf); if (de && de.kind === 'audio' && !de.meu && de.age < 6 * 3600e3) return api.ouvir(de.phone, name).catch((e) => { console.error('transcricao', e.message); return ''; }); }
   }
 });
 async function jidFor(phone) {

@@ -1,6 +1,6 @@
 'use strict';
 const { duvida, partes, quer, OI, DEL } = require('./duvidas');
-const { parse, apply, precoExtras } = require('./parser');
+const { parse, apply, precoExtras, outroFrango } = require('./parser');
 const T = require('./taxa');
 const brl = (c) => 'R$ ' + (c % 100 ? (c / 100).toFixed(2).replace('.', ',') : c / 100);
 const ESN = { 'feijao-preto-bisteca': 'Frijol negro con bistec', 'frango-ao-molho': 'Pollo en salsa', 'carne-moida-batata': 'Carne molida con papa', 'frango-assado': 'Pollo al horno', 'toscana-assada': 'Chorizo toscano al horno', 'omelete': 'Tortilla de huevo', 'calabresa-acebolada': 'Calabresa con cebolla', goiaba: 'Jugo de guayaba', manga: 'Jugo de mango' };
@@ -509,6 +509,12 @@ function makeBot(deps) {
   // guarda as conversas em andamento, para nao perder o pedido se o computador reiniciar
   const dump = () => JSON.stringify([...S].filter(([, v]) => deps.now() - (v.at || 0) < 6 * 3600e3));
   const restore = (txt) => { try { JSON.parse(txt).forEach(([k, v]) => S.set(k, v)); } catch (e) {} };
-  return { onMessage, tick, forget: (p) => S.delete(p), release: (p, at) => { const s = S.get(p); if (s && s.mutedUntil && at > s.mutedUntil - HUMAN_MUTE_MS) s.mutedUntil = 0; }, dump, restore, _state: S };
+  const avisa = async (b) => { // o frango de hoje e outro: diz antes de anotar
+    const r = await onMessage(b); if ((b.kind || 'text') !== 'text' || !b.text || !r || !r.replies || !r.replies[0] || r.order || r.handoff) return r;
+    const m = await deps.menu(); if (!m.open) return r; const o = outroFrango(b.text, parse(b.text, { dishes: m.dishes, drinks: m.drinks, extras: m.extras }), m.dishes); if (!o) return r;
+    const s = S.get(b.phone); if (!s || !Object.keys(s.d.items).length) return r;
+    r.replies[0] = L(s, `⚠️ Hoje não tem frango ${o.quis}. O de hoje é *${o.tem}*. Se não quiser, é só falar outro prato.\n\n`, `⚠️ Hoy el pollo es *${ESN[(m.dishes.find((d) => d.name === o.tem) || {}).slug] || o.tem}*. Si no quieres, dime otro plato.\n\n`) + r.replies[0]; return r;
+  };
+  return { onMessage: avisa, tick, forget: (p) => S.delete(p), release: (p, at) => { const s = S.get(p); if (s && s.mutedUntil && at > s.mutedUntil - HUMAN_MUTE_MS) s.mutedUntil = 0; }, dump, restore, _state: S };
 }
 module.exports = { makeBot };

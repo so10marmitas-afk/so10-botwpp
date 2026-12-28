@@ -7,9 +7,9 @@ const conv = (L) => { const out = []; let id = 0, t = Date.now() - 6e5; L.forEac
 const v = (t) => conv([{ voz: t }]);
 for (const [t, d, s] of [
   ['Opa, bom dia, tudo bom? Vou querer uma marmita de omelete e um suco de manga, por favor.', { omelete: 1 }, { manga: 1 }], ['Manda três carnes moídas. E cadê o Pix pra mim mandar o Pix?', { carne: 3 }, {}],
-  ['Quatro. Quatro marmitas de carne moída. Quer comer, pai? Quatro marmitas de batata com carne moída.', { carne: 4 }, {}], ['E aí, pode ser um melete, tem suco aí ainda? Pode mandar um melete.', { omelete: 1 }, {}],
-  ['Bom dia, hoje eu quero uma marmitinha de frango. Pagar no dinheiro, por favor, tá?', { frango: 1 }, {}], ['Podemos mandar três calabresas então.', { calabresa: 3 }, {}], ['Valeu, obrigado, tamo junto.', {}, {}], ['Ele esqueceu os garfos. Vamos mandar os garfos para nós.', {}, {}]]) { const f = v(t); eq(t.slice(0, 50), [f.dishes, f.drinks, !!f.deal], [d, s, Object.keys(d).length > 0]); }
-let f = v('Vai ser só as marmitas mesmo, quatro marmitas, uma toscana e uma carne moída sem macarrão e as outras duas normal.'); eq('quatro, so entendeu duas: nao libera', [f.ready, f.falta.includes('conferir a quantidade')], [false, true]);
+  ['Quatro. Quatro marmitas de carne moída. Quer comer, pai? Quatro marmitas de batata com carne moída.', {}, {}], ['E aí, pode ser um melete, tem suco aí ainda? Pode mandar um melete.', {}, {}],
+  ['Bom dia, hoje eu quero uma marmitinha de frango. Pagar no dinheiro, por favor, tá?', { frango: 1 }, {}], ['Podemos mandar três calabresas então.', { calabresa: 3 }, {}], ['Valeu, obrigado, tamo junto.', {}, {}], ['Ele esqueceu os garfos. Vamos mandar os garfos para nós.', {}, {}]]) { const f = v(t); eq(t.slice(0, 50), [f.dishes, f.drinks, !!f.deal], [d, s, !!f.dificil || Object.keys(d).length > 0]); }
+let f = v('Vai ser só as marmitas mesmo, quatro marmitas, uma toscana e uma carne moída sem macarrão e as outras duas normal.'); eq('dificil: nao monta nada, pede para ouvir', [f.dishes, f.ready, f.deal, f.dificil, f.falta.includes('ouvir o áudio')], [{}, false, true, true, true]);
 const FIM = [['in', 'Rua Teste 100'], ['human', '11926680866'], ['human', '12'], ['in', '', 'image']];
 f = conv([{ voz: 'Quero um frango assado, por favor.' }, ...FIM]); eq('falado e completo: libera o botao, robo nao envia', [f.ready, f.auto, f.dishes, f.voz], [true, false, { frango: 1 }, 'Quero um frango assado, por favor.']);
 f = conv([{ voz: '' }, ...FIM]); eq('sem transcricao continua pedindo para ouvir', [f.ready, f.falta.includes('ouvir o áudio')], [false, true]);
@@ -17,19 +17,17 @@ f = conv([{ voz: 'Quero um frango assado.' }, ['in', '1 frango assado']]); eq('f
 f = conv([{ voz: 'Quero um frango assado.' }, ['in', 'mais 1 omelete']]); eq('falou e somou', f.dishes, { frango: 1, omelete: 1 });
 f = conv([{ voz: 'Então é um frango assado e uma omelete.' }, { voz: 'Traz dois frango assado e a omelete.' }, ...FIM]); eq('dois audios com pedido: nao libera', [f.ready, f.falta.includes('conferir a quantidade')], [false, true]);
 f = conv([['in', '2 omelete'], { voz: 'O suco pode ser de manga.' }]); eq('suco no audio nao apaga o prato', [f.dishes, f.drinks], [{ omelete: 2 }, { manga: 1 }]);
-f = conv([{ voz: 'Uma carne moída com ovo.' }]); eq('adicional falado', [f.dishes, f.ext], [{ carne: 1 }, { ovo: 1 }]);
-f = conv([{ voz: 'O meu frango assado, o frango ao molho e a carne moída.' }, ...FIM]); eq('prato que nao tem hoje: avisa', [f.dishes, f.ready, f.falta.includes('ver o que não tem hoje')], [{ frango: 1, carne: 1 }, false, true]);
-f = conv([{ voz: 'Um frango assado e duas coca-lata.' }]); eq('refrigerante: avisa', f.falta.includes('ver o que não tem hoje'), true);
-// pedido montado pelas IAs a partir da fala
-const pv = (texto, ped) => { const at = new Date().toISOString(); return R.build([{ id: 1, at, dir: 'in', kind: 'audio', text: '', meta: { media: 'm' } }, { id: 2, at, dir: 'note', kind: 'transcricao', text: texto, meta: { de: 'm' } }, { id: 3, at, dir: 'note', kind: 'pedido_voz', text: '', meta: { de: 'm', ped: { pedido: true, marmitas: [], sucos: [], fora: [], entrega: null, endereco: '', nome: '', pagamento: null, troco: null, duvida: '', certeza: true, ...ped } } }], { dishes: PV_D, drinks: [{ slug: 'manga', name: 'Suco de manga', price_cents: 300 }], extras: [{ slug: 'ovo', name: 'Ovo', price_cents: 200 }] }); };
-const PV_D = [['calabresa', 'Calabresa acebolada'], ['frango', 'Frango assado']].map(([slug, name]) => ({ slug, name, price_cents: 1000 }));
-f = pv('duas de calabresa, uma sem macarrão, um ovo em cada, dois frangos ao molho, entrega na rua Tal 265, nome de Rogério', { marmitas: [{ prato: 'calabresa', qtd: 1, obs: 'sem macarrão', adicionais: [{ id: 'ovo', qtd: 1 }] }, { prato: 'calabresa', qtd: 1, obs: '', adicionais: [{ id: 'ovo', qtd: 1 }] }, { prato: 'frango-ao-molho', qtd: 1, obs: 'sem farofa', adicionais: [] }, { prato: 'frango-ao-molho', qtd: 1, obs: '', adicionais: [] }], sucos: [{ id: 'manga', qtd: 1 }], entrega: true, endereco: 'rua Tal 265', nome: 'Rogério', nomes: { 'frango-ao-molho': 'Frango ao molho' } });
-eq('fala dificil: itens', [f.dishes, f.ext, f.drinks, f.address, f.name], [{ calabresa: 2 }, { ovo: 2 }, { manga: 1 }, 'rua Tal 265', 'Rogério']);
-eq('fala dificil: obs por marmita', f.obs, '1x Calabresa acebolada: sem macarrão, com ovo; 1x Calabresa acebolada: com ovo');
-eq('fala dificil: avisa o que nao tem', [f.warn.some((w) => w.includes('2x Frango ao molho (1 sem farofa)')), f.ready, f.auto], [true, false, false]);
-f = pv('uma calabresa pra retirar, pago no pix', { marmitas: [{ prato: 'calabresa', qtd: 1, obs: '', adicionais: [] }], entrega: false, pagamento: 'pix' }); eq('fala clara: libera o botao, nunca sozinho', [f.ready, f.auto], [true, false]);
-f = pv('uma calabresa pra retirar, pago no pix', { marmitas: [{ prato: 'calabresa', qtd: 1, obs: '', adicionais: [] }], entrega: false, pagamento: 'pix', certeza: false }); eq('as duas discordam: confere', [f.ready, f.falta], [false, ['conferir com o áudio']]);
-f = pv('manda pra mim aqui', { marmitas: [{ prato: 'calabresa', qtd: 1, obs: '', adicionais: [] }], entrega: true, endereco: 'rua Inventada 99', nome: 'Pedro' }); eq('endereco e nome que ninguem falou: ignora', [f.address, f.name], ['', '']);
-f = pv('valeu, obrigado', { pedido: false }); eq('conversa: nao vira pedido', [f.count, f.deal], [0, false]);
-const TX = require('./taxa'); eq('rua quase certa', [/^Rua Domiciano Ribeiro, 265$/.test(TX.corrige('Domiciliano Ribeiro 265')), TX.corrige('viela do Gabriel'), TX.corrige('Domiciano Ribeiro 265')], [true, '', '']);
-console.log(bad ? bad + ' FALHARAM' : 'audio: TUDO OK'); process.exit(bad ? 1 : 0);
+for (const t of ['Uma carne moída com ovo.', 'Manda duas de calabresa, uma sem macarrão.', 'Quero uma carne moída. Não, na verdade manda uma omelete.', 'O meu frango assado, o frango ao molho e a carne moída.', 'Um frango assado e duas coca-lata.', 'Oi, tem frango assado hoje?', 'Três marmitas, um frango e uma toscana.', 'Rua Teste 300, um frango assado.']) { f = conv([{ voz: t }]); eq('dificil: ' + t, [f.dishes, f.drinks, f.dificil, f.ready], [{}, {}, true, false]); }
+f = conv([{ voz: 'Manda duas de calabresa, uma sem macarrão.' }, ['in', '2 calabresa'], ...FIM]); eq('falou dificil e escreveu: vale o escrito', [f.dishes, f.falta.includes('ouvir o áudio'), f.auto], [{ calabresa: 2 }, false, false]);
+f = conv([{ voz: 'Beleza, tamo junto, já tô chegando aí.' }]); eq('conversa: nem dificil nem pedido', [!!f.dificil, f.deal], [false, false]);
+(async () => { // escreveu "frango assado" em dia de molho: robo avisa e a tela tambem
+  const dd = [['frango-ao-molho', 'Frango ao molho'], ['toscana', 'Toscana assada']].map(([slug, name]) => ({ slug, name, price_cents: 1000, cents: 1000 })), b = require('./flow').makeBot({ now: Date.now, menu: async () => ({ open: true, dishes: dd, drinks, extras: [], sold: {} }), handoff: async () => {}, lastOrder: async () => null });
+  const r = async (t, ph) => (await b.onMessage({ phone: ph, name: 'A', text: t, kind: 'text' })).replies[0]; const a1 = await r('2 frango assado', '11900000001'), a2 = await r('2 frango ao molho', '11900000002'), a3 = await r('1 frango', '11900000003'), a4 = await r('1 toscana', '11900000004');
+  eq('robo avisa so quando o frango e outro', [a1, a2, a3, a4].map((x) => /Hoje não tem frango assado/.test(x)), [true, false, false, false]); console.log(a1.slice(0, 170).replace(/\n/g, ' / '));
+  const at = new Date().toISOString(), g = R.build([{ id: 1, at, dir: 'in', kind: 'text', text: '2 frango assado' }], { dishes: dd, drinks, extras: [] }); eq('tela avisa', [g.dishes, g.falta.includes('ver o que não tem hoje')], [{ 'frango-ao-molho': 2 }, true]); fim();
+})();
+{ // dia de frango ao molho e bisteca
+  const c2 = { ...ctx, dishes: [['frango-ao-molho', 'Frango ao molho'], ['bisteca', 'Feijão preto com bisteca'], ['toscana', 'Toscana assada']].map(([slug, name]) => ({ slug, name, price_cents: 1000 })) }; const q = (t) => R.simples(t, c2);
+  eq('dia do molho', [q('Quero dois frango ao molho, por favor.'), q('Manda uma bisteca.'), q('Quero um frango, por favor.'), q('Quero dois frango assado, por favor.'), q('Uma carne moída.')], [true, true, true, false, false]);
+}
+function fim() { console.log(bad ? bad + ' FALHARAM' : 'audio: TUDO OK'); process.exit(bad ? 1 : 0); }

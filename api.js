@@ -35,7 +35,7 @@ async function menu() {
   const of = (id) => items.filter((x) => x.menu_id === id).map((x) => x.dishes).filter(Boolean);
   sched.forEach((x) => { if (x.open && x.menu_id) v.week[x.weekday] = of(x.menu_id).map((d) => d.name); });
   const S = Object.fromEntries((cfg || []).map((c) => [c.key, c.value]));
-  v.pixKey = S.pix_key || null; { const ja = new Set(of((sc && sc.menu_id) || 0).map((d) => d.slug)); v.semana = []; sched.forEach((x) => { if (x.menu_id) of(x.menu_id).forEach((d) => { if (!ja.has(d.slug)) { ja.add(d.slug); v.semana.push({ slug: d.slug, name: d.name }); } }); }); } // pratos de outros dias
+  v.pixKey = S.pix_key || null;
   v.extras = Array.isArray(S.extras) ? S.extras : []; // adicionais com preco (Ajustes)
   const semSuco = S.drinks_off && S.drinks_off.day === day ? S.drinks_off.slugs || [] : []; v.drinksOff = drinks.filter((x) => semSuco.includes(x.slug)); v.drinks = drinks.filter((x) => !semSuco.includes(x.slug));
   // dias fechados marcados em Ajustes (feriado, recesso)
@@ -98,21 +98,12 @@ async function storage(path, opt = {}) { const t = await token(), r = await fetc
 const saveMedia = async (name, type, buf) => storage('object/midia/' + name, { method: 'POST', headers: { 'Content-Type': type }, body: buf });
 // texto do audio do cliente, feito fora deste computador. Vira uma nota: a equipe le e confere, o robo nunca envia pedido so por ela
 const LIXO = /legendas? (?:pela|por)|amara\.org|obrigad[oa] por assistir|inscreva-se|pedido de marmita por whatsapp/i;
-const COMIDA = /marmit|suco|frango|carne|mo[ií]d|toscan|calabres|melet|bistec|feij|lingui[cç]|\bovos?\b|zoi[aã]o|prato|de sempre|quero|querer|separa|me v[eê]/i;
-// monta o pedido a partir da fala (duas IAs conferem uma a outra, no servidor do site)
-async function entender(phone, media, texto) {
-  const m = await menu(), li = (l) => (l || []).map((x) => ({ id: x.slug, nome: x.name })), r = await fetch((process.env.SITE_URL || 'https://so10marmitas.com.br') + '/api/entender', { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ texto, cardapio: { pratos: li(m.dishes), semana: li(m.semana), sucos: li([...m.drinks, ...(m.drinksOff || [])]), adicionais: li(m.extras) } }), signal: AbortSignal.timeout(45000) });
-  if (!r.ok) throw new Error('entender ' + r.status + ' ' + (await r.text()).slice(0, 100)); const ped = await r.json(); if (!Array.isArray(ped.marmitas)) return;
-  [...m.semana, ...m.drinksOff].forEach((x) => { ped.nomes = ped.nomes || {}; if (JSON.stringify([ped.marmitas, ped.sucos]).includes('"' + x.slug + '"')) ped.nomes[x.slug] = x.name; });
-  if (ped.endereco) { const c = require('./taxa').corrige(ped.endereco); if (c) { ped.ouvi = ped.endereco; ped.endereco = c; } }
-  await log({ phone, dir: 'note', kind: 'pedido_voz', text: '', meta: { de: media, ped } });
-}
 async function ouvir(phone, media) {
   let e; for (let i = 0; i < 3; i++) {
     if (i) await new Promise((r) => setTimeout(r, 4000 * i));
     try {
       const r = await fetch((process.env.SITE_URL || 'https://so10marmitas.com.br') + '/api/ouvir', { method: 'POST', headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ media }), signal: AbortSignal.timeout(40000) });
-      const j = await r.json().catch(() => ({})); if (r.ok) { const t = String(j.text || '').trim(); if (t && !LIXO.test(t)) await log({ phone, dir: 'note', kind: 'transcricao', text: t, meta: { de: media } }); if (t && COMIDA.test(t)) await entender(phone, media, t).catch((x) => console.error('entender', x.message)); return t; }
+      const j = await r.json().catch(() => ({})); if (r.ok) { const t = String(j.text || '').trim(); if (t && !LIXO.test(t)) await log({ phone, dir: 'note', kind: 'transcricao', text: t, meta: { de: media } }); return t; }
       e = new Error('ouvir ' + r.status + ' ' + (j.error || '') + ' ' + (j.detalhe || '')); if (r.status < 500 && r.status !== 405) break; // 405: o site acabou de ser atualizado
     } catch (x) { e = x; }
   } throw e;
@@ -131,4 +122,4 @@ const falouHoje = async (phone) => {
   const [o, l] = await Promise.all([rest(`orders?phone=eq.${phone}&day=eq.${today()}&select=id&limit=1`), rest(`bot_log?phone=eq.${phone}&dir=in.(in,human)&at=gte.${today()}T00:00:00-03:00&select=id&limit=1`)]);
   return !!(o && o[0]) || !!(l && l[0]);
 };
-module.exports = { ouvir, entender, falouHoje, phoneReply, owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };
+module.exports = { ouvir, falouHoje, phoneReply, owner, outbox, outboxState, saveMedia, cleanMedia, requestChange, lastAddress, withStaff, setting, printBeat, toPrint, claimPrint, unclaimPrint, rest, heartbeat, isBlocked, touchCustomer, log, menu, createOrder, lastOrder, handoff, toNotify, markNotified, today };

@@ -29,13 +29,5 @@ function estima(endereco) {
   if (real) return { ...f.sort((x, y) => x.km - y.km)[0], longe: undefined, taxa: real };
   return f.every((x) => x.taxa === f[0].taxa) ? f.sort((x, y) => x.km - y.km)[0] : null;
 }
-// rua falada quase certa ("Domiciliano" = Domiciano): so troca se achar uma unica rua parecida, e perto da loja
-function lev(a, b) { let p = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; }
-function corrige(endereco) {
-  const e0 = estima(endereco); if (e0 && !e0.longe) return ''; const m = /^(.*?[a-zà-ú][^\d]*?)[\s,]*(?:n[uú]mero\s*)?(\d{1,5})\b(.*)$/i.exec(String(endereco)); if (!m) return '';
-  const w = norm(m[1]).split(' ').filter((x, i) => !(i === 0 && TIPO[x]) && !FORA.has(x)); if (!w.length || w.join('').length < 6) return '';
-  const ok = new Map(); for (const e of IDX) { if (e.w.length !== w.length || !e.w.every((x, i) => lev(x, w[i]) <= (x.length >= 8 ? 2 : x.length >= 5 ? 1 : 0))) continue; const r = estima(e.k + ' ' + m[2]); if (r && !r.longe) ok.set(e.w.join(' '), e.k); }
-  if (ok.size !== 1) return ''; return [...ok.values()][0].split(' ').map((x) => (/^(de|da|do|dos|das|e)$/.test(x) ? x : x[0].toUpperCase() + x.slice(1))).join(' ') + ', ' + m[2] + m[3];
-}
 const nota = (e) => (e ? `Mapa: ${e.longe ? 'LONGE' : 'R$ ' + e.taxa / 100} (${String(e.km).replace('.', ',')} km)` : ''), semNota = (t) => String(t || '').replace(/(?:\. )?Mapa: (?:LONGE|R\$ \d) \([\d,]+ km\)/g, '').replace(/^\. /, '');
-module.exports = { corrige, nota, semNota, estima, carrega };
+module.exports = { nota, semNota, estima, carrega };

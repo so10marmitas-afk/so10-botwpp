@@ -277,4 +277,10 @@ function apply(cart, p) {
   else Object.entries(p.items).forEach(([k, v]) => put(I, k, v));
   Object.entries(p.drinks).forEach(([k, v]) => { if (k !== '__any') put(D, k, v); });
 }
-module.exports = { parse, norm, apply, precoExtras };
+// pediu "frango assado" em dia de frango ao molho (ou o contrario): devolve { quis, tem } para avisar, em vez de trocar calado
+function outroFrango(text, p, dishes) {
+  const t = norm(text), d = dishes.find((x) => p.items[x.slug] && /^frango/.test(norm(x.name))); if (!d) return null; const n = norm(d.name);
+  const quis = /\bfrang[oa]s? (?:a |ao |no |com |de )?molho\b/.test(t) ? 'ao molho' : /\bfrang[oa]s? assad[oa]s?\b/.test(t) ? 'assado' : null; if (!quis || n.includes(quis) || dishes.some((x) => norm(x.name) === 'frango ' + quis)) return null;
+  return { quis, tem: d.name };
+}
+module.exports = { outroFrango, parse, norm, apply, precoExtras };
