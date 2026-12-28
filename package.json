@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node test.js && node test-mensagens.js && node test-regras.js && node test-casos.js && node test-perguntas.js && node test-dialogos.js && node test-ensaio.js"
+    "test": "node test.js && node test-mensagens.js && node test-regras.js && node test-casos.js && node test-perguntas.js && node test-dialogos.js && node test-ensaio.js && node test-divulga.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "7.3.1",

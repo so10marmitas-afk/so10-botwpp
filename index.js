@@ -6,7 +6,7 @@ const WIN = process.platform === 'win32';
 const DATA = process.env.SO10_DATA = process.env.SO10_DATA || (WIN ? path.join(__dirname, '..', 'dados') : '/data');
 fs.mkdirSync(DATA, { recursive: true });
 const pino = require('pino');
-const api = require('./api'), { makeBot } = require('./flow'), N = require('./notifier'), { makeHandler } = require('./mensagens'), P = require('./impressora'), C = require('./comanda');
+const api = require('./api'), { makeBot } = require('./flow'), N = require('./notifier'), { makeHandler, textOf } = require('./mensagens'), P = require('./impressora'), C = require('./comanda');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const file = (n) => path.join(DATA, n);
 const readJ = (n, d) => { try { return JSON.parse(fs.readFileSync(file(n), 'utf8')); } catch (e) { return d; } };
@@ -28,7 +28,10 @@ async function send(jid, text, mine, staff) { // staff: a equipe escreveu na tel
   await sock.sendPresenceUpdate('composing', jid).catch(() => {}); await sleep(staff ? 400 : 900 + Math.random() * 1300);
   await sock.sendMessage(jid, { text }, { messageId }); await sock.sendPresenceUpdate('paused', jid).catch(() => {});
 }
+const divulga = require('./divulga')({ ler: () => readJ('clientes.json', null), gravar: (d) => writeJ('clientes.json', d), pronto: () => ready, texto: (m) => textOf(B.normalizeMessageContent(m.message) || {}), bloqueado: (f) => api.isBlocked(f), enviar: (jid, t) => send(jid, t, H.mine, true) });
+setInterval(() => divulga.passo().catch((e) => console.error('divulgacao', e.message)), 3000);
 const H = makeHandler({
+  divulga,
   api, bot, ensaio: require('./ensaio')(api), active, stat, wait: 6000, now: Date.now, send,
   normalize: (m) => (m ? B.normalizeMessageContent(m) : null),
   pnOf: async (lid) => { const pn = await sock.signalRepository.lidMapping.getPNForLID(lid); return pn ? B.jidNormalizedUser(pn) : null; },
@@ -52,7 +55,9 @@ async function connect() {
   B = B || await import('@whiskeysockets/baileys');
   const { state, saveCreds } = await B.useMultiFileAuthState(file('whatsapp'));
   const ver = await B.fetchLatestBaileysVersion().catch(() => null);
-  const s = sock = B.makeWASocket({ ...(ver && ver.version ? { version: ver.version } : {}), auth: state, logger: pino({ level: 'error' }), browser: B.Browsers.windows('Chrome'), markOnlineOnConnect: false, syncFullHistory: false, shouldSyncHistoryMessage: () => false });
+  const s = sock = B.makeWASocket({ ...(ver && ver.version ? { version: ver.version } : {}), auth: state, logger: pino({ level: 'error' }), browser: B.Browsers.windows('Chrome'), markOnlineOnConnect: false, syncFullHistory: false, shouldSyncHistoryMessage: ({ syncType }) => syncType !== B.proto.HistorySync.HistorySyncType.FULL });
+  s.ev.on('messaging-history.set', (h) => { try { divulga.historico(h); console.log('historico', (h.chats || []).length); } catch (e) { console.error('historico', e.message); } });
+  s.ev.on('contacts.upsert', (l) => divulga.contatos(l)); s.ev.on('contacts.update', (l) => divulga.contatos(l));
   s.ev.on('creds.update', saveCreds);
   s.ev.on('messages.upsert', H.upsert);
   s.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
@@ -136,7 +141,7 @@ setInterval(async () => {
 
 // ---- atualizacao automatica: fora do horario de movimento, sem conversa em andamento ----
 const U = require('./atualiza'), BASE = process.env.SO10_ATUALIZA || (WIN ? 'https://so10marmitas.com.br/robo/' : ''); stat.versao = U.versao(__dirname); stat.atualizacao = null;
-const calmo = (urgente) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value])), rush = !/Sat|Sun/.test(p.weekday) && +p.hour >= 10 && +p.hour < 15; return (urgente || !rush) && (!stat.ultima || Date.now() - Date.parse(stat.ultima) > 120e3); };
+const calmo = (urgente) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value])), rush = !/Sat|Sun/.test(p.weekday) && +p.hour >= 10 && +p.hour < 15; return !divulga.rodando() && (urgente || !rush) && (!stat.ultima || Date.now() - Date.parse(stat.ultima) > 120e3); };
 let updating = false;
 async function update() {
   if (!BASE || updating) return; updating = true;
@@ -148,7 +153,9 @@ setTimeout(update, +process.env.SO10_ATUALIZA_MS || 60e3); setInterval(update, 1
 
 process.on('unhandledRejection', (e) => { console.error('erro', e && e.message); });
 require('./painel').start({
-  stat, getMode: () => mode, cfg, version: 2,
+  stat, getMode: () => mode, cfg, version: 2, divulga,
+  buscar: async () => { if (!ready) throw new Error('O WhatsApp não está conectado.'); await sock.logout(); },
+  textos: async () => { const m = await api.menu().catch(() => ({})); return require('./divulga').textos((m.dishes || []).filter((x) => !(m.sold || {})[x.slug]).map((x) => x.name)); },
   setPrinter: async (n) => { cfg.impressora = n || undefined; writeJ('config.json', cfg); await findPrinter(); beat(); },
   test: async () => { if (!stat.impressora) await findPrinter(); if (!stat.impressora) throw new Error('Nenhuma impressora encontrada'); await P.print(stat.impressora, C.ticket(C.testOrder())); stat.erroImpressao = null; beat(); }
 }, async () => { // so liga se nao houver outro programa igual aberto

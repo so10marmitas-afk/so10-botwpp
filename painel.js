@@ -10,6 +10,7 @@ main{max-width:920px;margin:0 auto;padding:20px;display:grid;grid-template-colum
 <section><h2>WhatsApp</h2><p class="s" id="wa">Ligando…</p><div id="qr"></div><p id="rec"></p></section>
 <section><h2>Impressora</h2><p class="s" id="imp">Procurando…</p><select id="sel" aria-label="Impressora"></select><button id="tst">Imprimir teste</button><p id="msg" role="status"></p></section>
 <section><h2>Robô</h2><p class="s" id="modo"></p><p>Para trocar entre observar e atender, use a tela <b>Conversas</b> do sistema.</p></section>
+<section><h2>Divulgar</h2><p>Avise os clientes do cardápio de hoje, aos poucos.</p><p><a href="/divulgar">Abrir a tela Divulgar</a></p></section>
 <section><h2>Sistema</h2><p class="s" id="bco"></p><p><a href="https://so10marmitas.com.br/equipe/conversas.html">Abrir as conversas</a></p><small>Pode fechar esta janela: o programa continua ligado.<br><span id="ver"></span></small></section></main><script>
 const $=i=>document.getElementById(i),set=(i,t,c)=>{$(i).textContent=t;$(i).className='s '+(c||'')};let lq='',ls='';
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'x-so10':'1'},body:JSON.stringify(b||{})}).then(async r=>{const t=await r.text();if(!r.ok)throw Error(t);return t});
@@ -33,8 +34,15 @@ function start(ctx, onReady) {
         if (stat.qr !== last) { last = stat.qr; svg = last ? await require('qrcode').toString(last, { type: 'svg', margin: 2 }) : ''; }
         const { qr, ...s } = stat; return out(200, JSON.stringify({ ...s, svg, modo: ctx.getMode(), escolhida: ctx.cfg.impressora || '', v: ctx.version }), 'application/json');
       }
+      if (q.method === 'GET' && q.url === '/divulgar') return out(200, require('./divulga').PAGINA, 'text/html');
+      if (q.method === 'GET' && q.url === '/divulga/estado') return out(200, JSON.stringify(ctx.divulga.estado()), 'application/json');
+      if (q.method === 'GET' && q.url === '/divulga/textos') return out(200, JSON.stringify(await ctx.textos()), 'application/json');
       if (q.method === 'POST' && q.headers['x-so10'] === '1') {
-        let b = ''; for await (const c of q) { b += c; if (b.length > 5000) return out(413, 'grande demais'); } b = JSON.parse(b || '{}');
+        let b = ''; for await (const c of q) { b += c; if (b.length > 30000) return out(413, 'grande demais'); } b = JSON.parse(b || '{}');
+        if (q.url === '/divulga/comecar') return out(200, String(ctx.divulga.comecar(b)));
+        if (q.url === '/divulga/parar') { ctx.divulga.parar(); return out(200, 'ok'); }
+        if (q.url === '/divulga/nunca') { ctx.divulga.nunca(String(b.k || '')); return out(200, 'ok'); }
+        if (q.url === '/divulga/buscar') { await ctx.buscar(); return out(200, 'ok'); }
         if (q.url === '/teste') { await ctx.test(); return out(200, 'ok'); }
         if (q.url === '/impressora') { await ctx.setPrinter(String(b.nome || '')); return out(200, 'ok'); }
       }

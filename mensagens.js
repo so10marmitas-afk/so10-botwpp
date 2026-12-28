@@ -36,6 +36,10 @@ function makeHandler(deps) {
   async function answer(b) { // b: { phone, jid, name, text, kind }
     const te = deps.ensaio && b.kind === 'text' ? await deps.ensaio.msg(b) : null; // #ensaio: conversa de teste, sem pedido
     if (te) { for (const r of te) { await deps.send(b.jid, r, mine, true); await safe(api.log({ phone: b.phone, dir: 'bot', kind: 'text', text: r })); } return; }
+    const dv = deps.divulga && b.kind === 'text' ? deps.divulga.resposta(b.jid, b.text) : null; // respondeu a divulgacao
+    if (dv && dv.primeira) await safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'Respondeu a divulgação' }));
+    if (dv && dv.diz) { await deps.send(b.jid, dv.diz, mine, true); await safe(api.log({ phone: b.phone, dir: 'bot', kind: 'text', text: dv.diz })); }
+    if (dv && dv.fim) return; if (dv && dv.texto) b.text = dv.texto;
     if (!deps.active()) return;
     if (/^id/.test(b.phone)) return safe(api.log({ phone: b.phone, dir: 'note', kind: 'text', text: 'O WhatsApp não mostrou o número deste cliente. Responda por aqui e peça o telefone.' }));
     if (await api.isBlocked(b.phone)) return;
@@ -67,7 +71,7 @@ function makeHandler(deps) {
     const phone = phoneOf(num), at = secs(msg.messageTimestamp) * 1000 || deps.now(), age = deps.now() - at;
     if (age > 24 * 3600e3) return; // historico antigo nao interessa
     const n = key.fromMe ? 0 : hits(phone); if (n > 80) return;
-    deps.remember(phone, jid);
+    deps.remember(phone, jid); if (deps.divulga) deps.divulga.visto({ jid: num, lid: jid, meu: !!key.fromMe, at, texto: textOf(m), nome: key.fromMe ? null : msg.pushName });
     const row = { phone, kind, text: textOf(m).slice(0, 2000), at: new Date(at).toISOString() };
     const md = deps.media && n <= 30 && mediaOf(kind, m), file = md && new Date(at).toISOString().slice(0, 10) + '/' + require('crypto').randomUUID() + '.' + md.ext;
     if (md) deps.media(msg, file, md.type).catch((e) => { stat.erro = e.message; console.error('midia', e.message); }); // baixa em paralelo, nao atrasa a conversa
