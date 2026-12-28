@@ -28,10 +28,12 @@ let cache = { at: 0, v: null };
 async function menu() {
   if (cache.v && Date.now() - cache.at < 30000) return cache.v;
   const day = today();
-  const [sched, drinks, stock, cfg] = await Promise.all([
+  const [sched, drinks, stock, cfg, items] = await Promise.all([
     rest('menu_schedule?select=weekday,menu_id,open'), rest('drinks?active=eq.true&order=name'),
-    rest(`daily_stock?day=eq.${day}&select=dish_id,sold_out`), rest('settings?select=key,value')]);
-  const sc = sched.find((x) => x.weekday === dow(day)); const v = { open: !!(sc && sc.open && sc.menu_id), dishes: [], drinks, sold: {}, pixKey: null };
+    rest(`daily_stock?day=eq.${day}&select=dish_id,sold_out`), rest('settings?select=key,value'), rest('menu_items?select=menu_id,position,dishes(id,slug,name,price_cents)&order=position')]);
+  const sc = sched.find((x) => x.weekday === dow(day)); const v = { open: !!(sc && sc.open && sc.menu_id), dishes: [], drinks, sold: {}, pixKey: null, today: dow(day), week: {} };
+  const of = (id) => items.filter((x) => x.menu_id === id).map((x) => x.dishes).filter(Boolean);
+  sched.forEach((x) => { if (x.open && x.menu_id) v.week[x.weekday] = of(x.menu_id).map((d) => d.name); });
   const S = Object.fromEntries((cfg || []).map((c) => [c.key, c.value]));
   v.pixKey = S.pix_key || null;
   const mins = (t, d) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || d)); return +m[1] * 60 + +m[2]; };
@@ -42,13 +44,11 @@ async function menu() {
     for (let i = 0; i <= 7 && !v.next; i++) {
       const w = (dow(day) + i) % 7, n = sched.find((x) => x.weekday === w && x.open && x.menu_id);
       if (!n || (i === 0 && (S.orders_closed_day === day || now >= mins(S.order_open, '05:00')))) continue;
-      const it = await rest(`menu_items?menu_id=eq.${n.menu_id}&select=position,dishes(name)&order=position`).catch(() => []);
-      v.next = { in: i, weekday: w, dishes: it.map((x) => x.dishes && x.dishes.name).filter(Boolean) };
+      v.next = { in: i, weekday: w, dishes: v.week[w] };
     }
   }
   if (v.open) {
-    const mi = await rest(`menu_items?menu_id=eq.${sc.menu_id}&select=position,dishes(id,slug,name,price_cents)&order=position`);
-    v.dishes = mi.map((x) => x.dishes).filter(Boolean);
+    v.dishes = of(sc.menu_id);
     const byId = Object.fromEntries(v.dishes.map((d) => [d.id, d.slug]));
     stock.forEach((s) => { if (s.sold_out && byId[s.dish_id]) v.sold[byId[s.dish_id]] = true; });
   }

@@ -1,4 +1,5 @@
 'use strict';
+const { duvida } = require('./duvidas');
 const { parse, apply } = require('./parser');
 const brl = (c) => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
 const ESN = { 'feijao-preto-bisteca': 'Frijol negro con bistec', 'frango-ao-molho': 'Pollo en salsa', 'carne-moida-batata': 'Carne molida con papa', 'frango-assado': 'Pollo al horno', 'toscana-assada': 'Chorizo toscano al horno', 'omelete': 'Tortilla de huevo', 'calabresa-acebolada': 'Calabresa con cebolla', goiaba: 'Jugo de guayaba', manga: 'Jugo de mango' };
@@ -63,20 +64,13 @@ function makeBot(deps) {
   const when = (m, s) => { if (!m.next) return ''; const d = L(s, ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'], ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'])[m.next.weekday]; return m.next.in === 0 ? L(s, 'hoje', 'hoy') : m.next.in === 1 ? L(s, 'amanhã', 'mañana') + ` (${d})` : d; };
   const HOURS = (s) => L(s, 'Atendemos de *segunda a sexta, das 10h30 às 14h30*.', 'Atendemos de *lunes a viernes, de 10h30 a 14h30*.');
   const closedText = (m, s) => L(s, 'Agora a gente está fechado. ', 'Ahora estamos cerrados. ') + (m.next ? L(s, `Voltamos *${when(m, s)}, a partir das 10h30*. 😉\n`, `Volvemos *${when(m, s)}, a partir de las 10h30*. 😉\n`) : '') + HOURS(s);
-  function faqOf(nt, m, s) {
-    if (!m.open && /\b(cardapio|menu|que tem|quais pratos)\b/.test(nt)) return m.next && m.next.dishes.length ? L(s, `Agora a gente está fechado. O cardápio de *${when(m, s)}* é este (marmita R$ 10):\n`, `Ahora estamos cerrados. El menú de *${when(m, s)}* (almuerzo R$ 10):\n`) + m.next.dishes.map((x) => '• ' + x).join('\n') : null;
-    if (/\b(quanto (custa|e|fica|sai)|preco|valor)\b/.test(nt) && !/entrega|taxa|frete/.test(nt)) return 'A marmita (½ kg) é *R$ 10*. Suco natural R$ 3 (2 por R$ 5).';
-    if (/\b(taxa|frete)\b|entrega.*(quanto|valor|custa)|quanto.*entrega/.test(nt)) return 'A entrega é de *R$ 2 a R$ 5*, conforme o endereço. A cozinha confirma o valor.';
-    if (/horario|que horas|ate que horas|\babr(e|em|ir)\b|fecha|funciona|aberto|(quais|que) dias|dias da semana/.test(nt)) return m.open ? HOURS(s) : closedText(m, s);
-    if (/endereco|onde (fica|voces|e)|localiza/.test(nt)) return 'Estamos na *Rua Verso, 29 B, Vila dos Andrades*.';
-    return null;
-  }
   function menuText(m, s) {
     if (!m.open) return closedText(m, s);
     const nm = (d) => (s.lang === 'es' ? (ESN[d.slug] || d.name) : d.name);
     return L(s, '*Cardápio de hoje* (marmita R$ 10):\n', '*Menú de hoy* (almuerzo R$ 10):\n') + m.dishes.map((d) => `• ${nm(d)}${m.sold[d.slug] ? L(s, ' (esgotado)', ' (agotado)') : ''}`).join('\n') +
       L(s, '\n• Suco natural de goiaba ou manga: R$ 3 (2 por R$ 5)', '\n• Jugo natural de guayaba o mango: R$ 3 (2 por R$ 5)');
   }
+  const info = (m, s, text, p) => duvida(text, { m, p, active: s.step !== 'idle', pending: s.pending, HOURS: HOURS(s), closedText: m.open ? '' : closedText(m, s), when: when(m, s), hello: 'oi', menuText: m.open ? menuText(m, s) : '' });
   const HOWTO = (s) => L(s, 'Escreva o que você quer, com a quantidade. Exemplo:\n_2 frango e 1 suco de manga_', 'Escribe lo que quieres, con la cantidad. Ejemplo:\n_2 pollo y 1 jugo de mango_');
   const PERSON = (s) => L(s, '*0* - Falar com uma pessoa', '*0* - Hablar con una persona');
   const ALTER = (s) => { s.opt = null; s.pending = 'alter'; s.step = 'collecting'; return L(s, 'O que você quer mudar? Escreva do seu jeito. Exemplos:\n_troca o frango por omelete_\n_mais 1 suco de goiaba_\n_tira o suco_', '¿Qué quieres cambiar? Escríbelo a tu manera. Ejemplos:\n_cambia el pollo por tortilla_\n_quita el jugo_'); };
@@ -172,8 +166,8 @@ function makeBot(deps) {
   }
   async function answer({ phone, name, text = '', kind = 'text', fromMe = false }) {
     const s = st(phone), now = deps.now();
-    if (fromMe) { if (!deps.observe) { s.mutedUntil = now + HUMAN_MUTE_MS; reset(s); } return { replies: [] }; } // a equipe assumiu: o pedido pela metade fica com ela
-    if (now < s.mutedUntil) return { replies: [] };
+    if (fromMe) { if (!deps.observe) { s.mutedUntil = now + HUMAN_MUTE_MS; s.byHand = false; reset(s); } return { replies: [] }; } // a equipe assumiu: o pedido pela metade fica com ela
+    const muted = now < s.mutedUntil; if (muted && (!s.byHand || kind !== 'text')) return { replies: [] }; // chamou a equipe e ninguem assumiu ainda: continua tirando duvidas
     // menu: "1", "1)", "1 - sim", 1️⃣ valem a opcao da ultima pergunta; 0 chama uma pessoa
     let digit = null;
     if (kind === 'text') {
@@ -189,7 +183,7 @@ function makeBot(deps) {
     }
     const hand = async (reason, msg) => {
       await deps.handoff({ phone, name, reason, text });
-      if (!deps.observe) s.mutedUntil = now + HUMAN_MUTE_MS; reset(s);
+      if (!deps.observe) { s.mutedUntil = now + HUMAN_MUTE_MS; s.byHand = true; } reset(s);
       return { replies: [msg || L(s, 'Certo! Chamei uma pessoa da equipe. Ela vai te responder por aqui. 🙏', '¡Listo! Llamé a una persona del equipo. Te responde por aquí. 🙏')], handoff: reason };
     };
     if (kind === 'image' || kind === 'document') {
@@ -209,6 +203,7 @@ function makeBot(deps) {
       return { replies: [L(s, `🤖 Eu sou um robô e não consigo entender ${what}. Pode escrever, por favor?\n\n`, '🤖 Soy un robot y no puedo escuchar audios. ¿Puedes escribirlo, por favor?\n\n') + (on ? ask(mm, s) : HOWTO(s)) + '\n\n' + PERSON(s)] };
     }
     const m = await deps.menu();
+    if (muted) { const d = info(m, s, text, parse(text, { dishes: m.dishes, drinks: m.drinks })); return { replies: d && d.say && !d.team && !d.full && !d.fech ? [d.say] : [] }; }
     if (digit === -1 && m.open) return { replies: [L(s, 'Digite só um destes números:\n\n', 'Marca solo uno de estos números:\n\n') + (s.pending === 'addnew' ? askDup(s, s.known) : s.step === 'idle' ? hello(m, s) : ask(m, s))] };
     if (digit > 0 && !s.opt && m.open && s.pending === 'confirm') return { replies: [ask(m, s)] };
     if (text.startsWith('__pedir')) { s.opt = null; return { replies: [m.open ? HOWTO(s) : menuText(m, s)] }; }
@@ -227,8 +222,17 @@ function makeBot(deps) {
     }
     if (p.es) s.lang = 'es'; else if (/\b(voce|obrigad[oa]|quero|marmita|dinheiro|oi|ola)\b/i.test(text.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) s.lang = 'pt';
 
-    if (p.wantsHuman) return m.open ? hand('Cliente pediu atendente') : hand('Cliente pediu atendente', L(s, 'Avisei a equipe. ', 'Avisé al equipo. ') + closedText(m, s));
-    if (!p.hasOrderData && !p.unassigned && /\babr(e|em|ir)\b|funciona|aberto|(quais|que) dias/.test(nt) && (p.otherDay || !m.open)) return { replies: [m.open ? HOURS(s) : closedText(m, s)] };
+    const LATER = m.open ? '' : closedText(m, s);
+    if (p.wantsHuman) return hand('Cliente pediu atendente', m.open ? null : L(s, 'Avisei a equipe. ', 'Avisé al equipo. ') + LATER);
+    const inf = info(m, s, text, p);
+    if (inf && inf.team) {
+      if (inf.stop) return hand(inf.team, m.open ? null : 'Avisei a equipe, que te responde por aqui. ' + LATER);
+      await deps.handoff({ phone, name, reason: inf.team, text }); return { replies: ['Boa pergunta! Vou confirmar com a equipe e já te respondem. ' + (m.open ? 'Enquanto isso, pode ir mandando o pedido. 😉' : LATER)], handoff: 'pergunta' };
+    }
+    if (inf) {
+      s.fails = 0; if (!m.open) s.closedAt = now; if (inf.full) return { replies: [hello(m, s)] };
+      return { replies: [inf.say + (s.step !== 'idle' && m.open ? '\n\n' + ask(m, s) : '')] };
+    }
     if (p.otherDay) return hand('Pedido para OUTRO DIA');
     if (p.special) return hand('Pedido especial: ' + text.slice(0, 120));
     if (p.cancel && s.edit) return hand('QUER CANCELAR o pedido #' + s.edit.number + ' (estava alterando)', L(s, `Vou avisar a equipe agora sobre o pedido *#${s.edit.number}* e já te respondem por aqui. 🙏`, `Aviso al equipo ahora sobre el pedido *#${s.edit.number}* y te responden por aquí. 🙏`));
@@ -287,15 +291,13 @@ function makeBot(deps) {
       }
     }
     if (!m.open) { // fechado: responde as duvidas; o aviso de fechado so repete se a pessoa perguntar ou pedir de novo
-      const faq = p.hasOrderData ? null : faqOf(nt, m, s); if (faq) { s.closedAt = now; return { replies: [faq] }; }
-      const wants = p.hasOrderData || p.unassigned || p.question || /\?/.test(text);
-      if (s.closedAt && now - s.closedAt < (wants ? 2 * 60e3 : 6 * 3600e3)) return { replies: [] };
-      s.closedAt = now; return { replies: [closedText(m, s) + (p.hasOrderData || p.unassigned ? L(s, '\nMe chama nesse dia que eu anoto o seu pedido.', '\nEscríbeme ese día y anoto tu pedido.') : '')] };
+      const buy = p.hasOrderData || p.unassigned || /\b(quero|queria|gostaria|pedir|me ve|marmita|marmitex)\b/.test(nt), wants = buy || p.question || /\?/.test(text);
+      const last = buy ? s.closedBuy : s.closedAt; if (last && now - last < (wants ? 2 * 60e3 : 6 * 3600e3)) return { replies: [] };
+      s.closedAt = now; if (buy) s.closedBuy = now;
+      return { replies: [closedText(m, s) + (buy ? L(s, '\nMe chama nesse dia que eu anoto o seu pedido.', '\nEscríbeme ese día y anoto tu pedido.') : '')] };
     }
     if (!p.hasOrderData && !p.yes && !p.no && !moves) {
       const again = s.step !== 'idle' ? '\n\n' + ask(m, s) : '';
-      const faq = faqOf(nt, m, s);
-      if (faq) return { replies: [faq + again] };
     }
     if (p.unassigned && !Object.keys(p.items).length && !p.drinks.__any && !Object.keys(p.drinks).length && !/marmit|prato|comida|refei|almo|quentinha|hoje|cardapio/.test(nt)) {
       return { replies: [L(s, 'Esse prato não temos hoje 😅 Olha o que tem:\n', 'Ese plato no lo tenemos hoy 😅 Mira lo que hay:\n') + menuText(m, s)] };
@@ -351,7 +353,7 @@ function makeBot(deps) {
     if (p.sameAddr && !s.d.address && deps.lastAddress) { const a = await deps.lastAddress(phone).catch(() => null); if (a) { p.address = a; p.obs = ''; } }
     merge(s, p, text);
     const understood = p.hasOrderData || p.delivery !== null || p.address || p.pay || p.change !== undefined || p.name || p.edits || p.obs || p.newAddr || (s.step !== 'idle');
-    if (!understood && /\b(quero|queria|queremos|vou querer|me ve|manda|tem)\b/.test(nt)) return { replies: [L(s, 'Esse prato não temos hoje 😅 Olha o que tem:\n', 'Ese plato no lo tenemos hoy 😅 Mira lo que hay:\n') + menuText(m, s)] };
+    if (!understood && /\b(quero|queria|queremos|vou querer|me ve|manda|tem)\b/.test(nt)) return { replies: [L(s, 'Isso eu não tenho aqui 😅 Olha o que tem:\n', 'Eso no lo tengo aquí 😅 Mira lo que hay:\n') + menuText(m, s) + '\n\n' + L(s, 'Se era outra dúvida, digite ', 'Si era otra duda, marca ') + PERSON(s)] };
     if (!understood) {
       if (/\?\s*$/.test(text)) { await deps.handoff({ phone, name, reason: 'Pergunta do cliente: ' + text.slice(0, 120), text }); return { replies: [L(s, 'Boa pergunta! Vou confirmar com a equipe e já te respondem. Enquanto isso, pode ir mandando o pedido. 😉', '¡Buena pregunta! Confirmo con el equipo y te responden. Mientras tanto, puedes enviar tu pedido. 😉')], handoff: 'pergunta' }; }
       s.fails++;

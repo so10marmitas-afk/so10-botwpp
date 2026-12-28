@@ -172,15 +172,15 @@ function parse(text, ctx) {
   out.greeting = /^(hola+|buenas|buen dia|buenos dias|buenas tardes|buenas noches|oi+|ola+|opa|bom dia|boa tarde|boa noite|e ai|eai|hey|hello|salve)\b/.test(n);
   out.menu = /\b(cardapio|menu|que tem|o que tem|tem o que|opcoes|hoje|que hay|hay hoy|carta|hoy)\b/.test(n);
   out.status = /\b(cade|status|onde esta|demora|ja saiu|meu pedido|quanto tempo|vai demorar|donde esta|cuanto demora|mi pedido|cuanto tarda)\b/.test(n);
-  out.es = /\b(quiero|quisiera|queria un|hola|gracias|pollo|jugo|efectivo|domicilio|recoger|por favor|cuanto|buenas|calle|papa|huevo|frijol|guayaba|mango|tortilla|necesito|almuerzo|almuerzos|pedido para|cambio|si)\b/.test(n) && !/\b(voce|obrigado|obrigada|quero|marmita|dinheiro|entrega na)\b/.test(n);
+  out.es = /\b(quiero|quisiera|queria un|hola|gracias|pollo|jugo|efectivo|domicilio|recoger|cuanto|buenas|calle|papa|huevo|frijol|guayaba|mango|tortilla|necesito|almuerzo|almuerzos|pedido para|cambio|si)\b/.test(n) && !/\b(voce|obrigado|obrigada|quero|marmita|dinheiro|entrega na)\b/.test(n);
   out.edits = Object.keys(out.removed).length + out.swapFrom.length > 0 || !!out.swapTo || !!out.flavorSwap;
   // horario pedido vai como observacao: "para 12h30", "pra meio dia"
   const hr = raw.match(/\b(?:para|pra|às|as|ás|lá pelas|por volta das?)\s+(?:as |às )?(\d{1,2})\s*(?:h(?:s|rs|oras?)?\s*(\d{2})?|:(\d{2}))(?![\w])/i), md2 = /\b(?:pra|para|ao|por volta do) meio dia\b/.test(n);
   if (hr || md2) { const t = hr ? 'para ' + hr[1] + 'h' + (hr[2] || hr[3] || '') : 'para meio-dia'; out.obs = (out.obs ? out.obs + ', ' : '') + t; }
   // pergunta, nao pedido: "tem suco?", "quanto e o frango?"
   out.question = (/\?\s*$/.test(raw.trim()) || /^(tem|voces tem|vcs tem|ainda tem|hoje tem|quanto|qual|quais|que sabor|sabores)\b/.test(n)) && /\b(tem|quanto|qual|quais|que|sabor|sabores|vem|valor|preco|sobrou|acabou|hay|cuanto)\b/.test(n) && !/\b(quero|queria|manda|me ve|vou querer|pode ser|\d+)\b/.test(n);
-  out.otherDay = /\b(amanha|depois de amanha|semana que vem|proxima semana|segunda feira|terca feira|quarta feira|quinta feira|sexta feira|manana)\b/.test(n) && !/\bobrigad|ate amanha\b/.test(n);
-  out.special = /\b(fiado|pago depois|pagar depois|pendura|desconto|encomenda|evento|metade|meio a meio|dividir o pagamento|orcamento|nota fiscal)\b/.test(n);
+  out.otherDay = /\b(amanha|depois de amanha|semana que vem|proxima semana|segunda feira|terca feira|quarta feira|quinta feira|sexta feira|manana|(?:para|pra) (?:a |o )?(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?! (?:casa|rua|porta|travessa|entrada|viela|andar|vila)))\b/.test(n) && !/\bobrigad|ate amanha\b/.test(n);
+  out.special = /\b(fiado|pago depois|pagar depois|pendura|desconto|encomendas?|encomendar(?! (?:uma?|1|duas|2|tres|3) marmit\w* (?:pra|para) hoje)|evento|metade|meio a meio|dividir o pagamento|orcamento|nota fiscal)\b/.test(n);
   out.sameAddr = /\b(mesmo (endereco|lugar|local)|endereco de sempre|de sempre|misma direccion)\b/.test(n);
   out.hasOrderData = Object.keys(out.items).length + Object.keys(out.drinks).length + out.unassigned + out.ambiguous.length > 0;
   return out;

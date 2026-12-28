@@ -102,7 +102,7 @@ module.exports = [
   ['Perguntas e casos para a equipe', [
     ['Pergunta se tem um prato', ['tem frango hoje?'], { pedidos: 0, diz: /Tem sim/ }],
     ['Prato que acabou', ['1 calabresa, retirar, pix'], { pedidos: 0, diz: /acabou hoje/ }],
-    ['Prato que não existe', ['quero uma feijoada'], { pedidos: 0, diz: /não temos/ }],
+    ['Prato que não existe', ['quero uma feijoada'], { pedidos: 0, diz: /não tenho aqui/ }],
     ['Pergunta onde fica', ['qual o endereço de vocês?'], { pedidos: 0, diz: /Rua Verso/ }],
     ['Quanto tempo demora', ['quanto tempo demora?'], { pedidos: 0, equipe: /prazo/ }],
     ['Cadê meu pedido', [F, 'sim', 'cadê meu pedido?'], { pedidos: 1, diz: /#11\* está/ }],
