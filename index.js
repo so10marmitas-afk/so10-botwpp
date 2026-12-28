@@ -122,7 +122,7 @@ async function pump() {
 // sinal de vida para as etiquetas do topo das telas
 async function beat() {
   if (!waiting) { const h = await api.setting('bot_heartbeat').catch(() => null); stat.dois = otherRobot(h); }
-  if (!waiting) api.heartbeat({ id: ID, two: !!stat.dois, at: new Date().toISOString(), connected: ready, observe: !active(), recv: stat.recebidas, unread: stat.ilegiveis, last_recv: stat.ultima, err: stat.erro, where: WIN ? 'pc' : 'servidor', v: 2 }).catch((e) => { stat.banco = e.message; });
+  if (!waiting) api.heartbeat({ id: ID, two: !!stat.dois, ver: stat.versao, upd: stat.atualizacao, at: new Date().toISOString(), connected: ready, observe: !active(), recv: stat.recebidas, unread: stat.ilegiveis, last_recv: stat.ultima, err: stat.erro, where: WIN ? 'pc' : 'servidor', v: 2 }).catch((e) => { stat.banco = e.message; });
   if (PRINT) api.printBeat({ at: new Date().toISOString(), ok: !!stat.impressora && !stat.erroImpressao && !cfg.pausar, printer: stat.impressora, err: stat.erroImpressao }).catch(() => {});
 }
 
@@ -133,6 +133,18 @@ setInterval(async () => {
   if (h < 15 || lastBackup === day) return; lastBackup = day;
   try { console.log('backup', await require('./backup').run(api.rest, day)); } catch (e) { lastBackup = ''; console.error('backup falhou', e.message); }
 }, 5 * 60000);
+
+// ---- atualizacao automatica: fora do horario de movimento, sem conversa em andamento ----
+const U = require('./atualiza'), BASE = process.env.SO10_ATUALIZA || (WIN ? 'https://so10marmitas.com.br/robo/' : ''); stat.versao = U.versao(__dirname); stat.atualizacao = null;
+const calmo = (urgente) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value])), rush = !/Sat|Sun/.test(p.weekday) && +p.hour >= 10 && +p.hour < 15; return (urgente || !rush) && (!stat.ultima || Date.now() - Date.parse(stat.ultima) > 120e3); };
+let updating = false;
+async function update() {
+  if (!BASE || updating) return; updating = true;
+  try { const r = await U.atualiza({ dir: __dirname, data: DATA, base: BASE, podeAgora: calmo }); stat.atualizacao = null; if (r) { console.log('Atualizado para a versao ' + r.v + '. Reiniciando.'); writeJ('conversas.json', bot.dump()); setTimeout(() => process.exit(0), 500); return; } }
+  catch (e) { stat.atualizacao = e.message.slice(0, 150); console.error('atualizacao', e.message); }
+  updating = false;
+}
+setTimeout(update, +process.env.SO10_ATUALIZA_MS || 60e3); setInterval(update, 10 * 60e3); setTimeout(() => U.deuCerto(DATA), +process.env.SO10_ATUALIZA_MS || 90e3);
 
 process.on('unhandledRejection', (e) => { console.error('erro', e && e.message); });
 require('./painel').start({

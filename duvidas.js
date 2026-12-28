@@ -11,11 +11,14 @@ function dayOf(x, today) {
 }
 const T = {
   equipe: / (evento|eventos|festa|convenio|nota fiscal|emite nota|fornecedor|fornecem?|vaga|vagas|emprego|contratando|curriculo|alergia|alergico|alergica|fiado|orcamento|desconto|cabelo|estragad[oa]|reclamacao) | (comida|marmita|pedido) (veio|chegou|nao veio) | (veio|chegou) so | veio (errado|trocado|incompleto|aberto|virado) | nao veio | errar(am|ao) (o |a )?(meu|minha|no) | (esperando|espero|aguardando) (faz|ha|a|tem|ja) .*(hora|horas|minutos|min|tempo) | parceria | contrato | faltou | cobra(ram|do) errado | trabalhar (com|ai) | pedido de ontem | (falar|conversar) com (o |a )?(responsavel|gerente|dono|dona) | (veio|chegou) (tudo )?(errad[oa]|fri[oa]|faltando|sem) | nao chegou | para (a |minha |nossa )*empresa | atendem? empresa/,
-  conteudo: / o que (vem (na|dentro|junto)|tem (na marmita|dentro))| (vem|acompanha|inclui) (com |o |a |um |uma )?(que|salada|arroz|feijao|talher|talheres|farofa|macarrao|garfo)| acompanhamentos? | acompanha o que | talher(es)? | vegetarian[oa]s? | vegan[oa]s? | (fit|light|low carb|sem gluten|sem lactose|diabetic[oa]|integral|caseir[oa]|feita na hora|fresc[oa]s?|congelad[oa]s?|tempero|apimentad[oa]) | comer (ai|no local) /,
+  local: / comer (ai|no local|la|dentro)|(tem|voces tem) (mesa|mesas|lugar|salao)|consumir no local|almocar ai /,
+  talher: / (talher|talheres|garfo|faca|colher|descartaveis) /,
+  vem: / o que (vem (na|dentro|junto|com|nela|nele)|vem $|tem (na marmita|dentro))|o que vem | acompanhamentos? | acompanha |vem (com |o |a |um |uma |so )*(?!rapido|logo|hoje|quando|que horas|para|aqui|ai )[a-z]+ | inclui |marmita (e )?complet[ao]|tem (arroz|feijao|macarrao|farofa)( junto)? $/,
+  conteudo: / vegetarian[oa]s? | vegan[oa]s? | (fit|light|low carb|sem gluten|sem lactose|diabetic[oa]|integral|caseir[oa]|feita na hora|fresc[oa]s?|congelad[oa]s?|tempero|apimentad[oa]) /,
   aviso: / (vou pedir|eu peco|eu chamo|eu volto|eu compro|eu passo|eu falo|eu ligo|peco|chamo voces) .*(amanha|segunda|terca|quarta|quinta|sexta|depois) | (amanha|segunda|terca|quarta|quinta|sexta|depois) (eu |a gente )?(peco|chamo|volto|compro|passo|falo|ligo|vou pedir) |^ (blz |ok |beleza )?ate (amanha|segunda|logo|mais) $/,
   semana: / (cardapio|menu|pratos?) (da |dessa |desta |toda |completo|inteiro|de toda )/,
   cardapio: / (cardapio|menu|sabor(es)? (da |das |de )?marmita|(ver|mostra|mostrar) (o |os |as )?marmita|misturas?|opcoes|o que (que )?(voces )?(tem|vai ter|teria|teremos)|tem o que|vai ter o que|(quais|que) pratos|(quais sao )?os pratos|pratos? do dia|qual (vai ser |e |sera )*o (prato|almoco)|qual (e )?a de|(quais|que) (tipos?|sabores|sabor|carnes?|marmita)( de marmita| tem)?|(qual|que) (a |e a )?comida|voces tem o que|que (que )?tem|vai ser o que|hoje e o que|e o que hoje|vai ter|vai ser|o que (vai ser|voces fizeram|fizeram|sera)|o de (hoje|amanha|segunda|terca|quarta|quinta|sexta)) /,
-  horas: / (horarios?|que horas?|abrem?|abrir|abrirem|abert[oa]s?|abriu|abriram|fecham?|fechou|fechad[oa]s?|funcionam?|funcionando|funcionamento|atendem?|atendendo|atendimento|trabalham?|(quais|que|qual) dias?|fim de semana|feriados?|expediente|encerram?|todo dia|todos os dias|segunda a (segunda|sexta|sabado|domingo)|janta|jantar|a noite|de noite|(da|ainda da) tempo|noturno) /,
+  horas: / (horarios?|que horas?|abrem?|abrir|abrirem|abert[oa]s?|abriu|abriram|fecham?|fechou|fechad[oa]s?|funcionam?|funcionando|funcionamento|atendem?|atendendo|atendimento|trabalham?|(quais|que|qual) dias?|fim de semana|feriados?|quando (voces )?(volta|voltam|reabre|reabrem|abre|abrem)|expediente|encerram?|todo dia|todos os dias|segunda a (segunda|sexta|sabado|domingo)|janta|jantar|a noite|de noite|(da|ainda da) tempo|noturno) /,
   chave: / (chave|qual (e |seria )?o pix|numero do pix|(passa|manda|envia|me da|quero|fala) (o |seu )?pix) /,
   cartao: / (cartao|debito|credito|maquininha|maquina|vr|va|vale|ticket|alelo|voucher|sodexo|pluxee|picpay|mercado pago|boleto|transferencia|ted|caju|formas? de pagamento|formas? de pagar) /,
   pagar: / (como (e que |eu |posso |que |se |faco para )*pag\w+|pag\w+ (como|quando)|so (o )?(pix|dinheiro)|aceitam? (o )?que|recebem? (o )?(pix|dinheiro)|aceitam? (o )?(pix|dinheiro)|pagar (em|no|na|com|por|quando)|pagamento) /,
@@ -44,6 +47,9 @@ function duvida(text, c) {
   if (order && !m.open && q && has('preco')) return { say: PRE };
   if (order && !has('tamanho')) return null;
   if (!order && has('aviso') && !/\?/.test(text)) return { say: 'Combinado! 😉 ' + c.HOURS };
+  if (!order && has('local')) return { say: 'Não temos lugar para comer aqui. É para *retirar* ou *entrega*. 😉' };
+  if (!order && has('talher')) return { say: 'Vai talher, sim! 😉' };
+  if (!order && has('vem') && !has('conteudo') && !/ vem bastante /.test(x)) return { say: 'A marmita vem com *arroz, feijão, macarrão, farofa* e a *mistura* que você escolher. Vai talher também. 😉' };
   if (!order && has('conteudo')) return { team: 'Pergunta do cliente: ' + text.slice(0, 120) };
   if (!order && has('bebida') && !/ (sabor|sabores) .*marmita /.test(x) && (q || !p.hasOrderData) && !has('semana')) return { say: 'Temos suco natural de *goiaba* e *manga*: R$ 3 (2 por R$ 5).' };
   if (!order && has('outraBebida') && (q || !num || active)) return { say: 'Não temos essa bebida. 😅 Temos suco natural de *goiaba* e *manga*: R$ 3 (2 por R$ 5).' };

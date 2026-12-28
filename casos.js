@@ -106,7 +106,7 @@ module.exports = [
     ['Pergunta onde fica', ['qual o endereço de vocês?'], { pedidos: 0, diz: /Rua Verso/ }],
     ['Quanto tempo demora', ['quanto tempo demora?'], { pedidos: 0, equipe: /prazo/ }],
     ['Cadê meu pedido', [F, 'sim', 'cadê meu pedido?'], { pedidos: 1, diz: /#11\* está/ }],
-    ['Pergunta que o robô não sabe', ['vem talher?'], { pedidos: 0, equipe: /vem talher/ }],
+    ['Pergunta que o robô não sabe', ['2 frango', 'a comida é apimentada?'], { pedidos: 0, equipe: /apimentada/ }],
     ['Pedido para amanhã', ['quero 2 frango para amanhã'], { pedidos: 0, equipe: /OUTRO DIA/ }],
     ['Pede fiado ou desconto', ['2 frango, posso pagar depois?'], { pedidos: 0, equipe: /especial/ }],
     ['Pedido grande', ['15 frango, retirar, pix'], { pedidos: 0, equipe: /grande/i }],

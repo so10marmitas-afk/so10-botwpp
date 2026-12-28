@@ -36,15 +36,20 @@ async function menu() {
   sched.forEach((x) => { if (x.open && x.menu_id) v.week[x.weekday] = of(x.menu_id).map((d) => d.name); });
   const S = Object.fromEntries((cfg || []).map((c) => [c.key, c.value]));
   v.pixKey = S.pix_key || null;
+  // dias fechados marcados em Ajustes (feriado, recesso)
+  const offs = Array.isArray(S.closed_dates) ? S.closed_dates : [], add = (n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  v.off = []; for (let i = 0; i < 7; i++) { const d = add(i), w = (dow(day) + i) % 7; if (offs.includes(d) && v.week[w]) { v.off.push({ in: i, weekday: w, date: d.slice(8) + '/' + d.slice(5, 7) }); if (i) delete v.week[w]; } }
+  if (offs.includes(day)) { v.open = false; v.reason = 'off'; }
   const mins = (t, d) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || d)); return +m[1] * 60 + +m[2]; };
   const hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date());
   const now = mins(hm);
   if (v.open && (S.orders_closed_day === day || now < mins(S.order_open, '05:00') || now >= mins(S.order_close, '16:00'))) { v.open = false; v.reason = 'hours'; }
   if (!v.open) { // quando volta a abrir, e o cardapio desse dia
-    for (let i = 0; i <= 7 && !v.next; i++) {
+    for (let i = 0; i <= 45 && !v.next; i++) {
+      if (offs.includes(add(i))) continue;
       const w = (dow(day) + i) % 7, n = sched.find((x) => x.weekday === w && x.open && x.menu_id);
       if (!n || (i === 0 && (S.orders_closed_day === day || now >= mins(S.order_open, '05:00')))) continue;
-      v.next = { in: i, weekday: w, dishes: v.week[w] };
+      const d = add(i); v.next = { in: i, weekday: w, date: d.slice(8) + '/' + d.slice(5, 7), dishes: of(n.menu_id).map((x) => x.name) };
     }
   }
   if (v.open) {

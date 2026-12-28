@@ -61,16 +61,17 @@ function makeBot(deps) {
     return { lines, sub: sub + drinkTotal(dn, u, p) };
   }
   // "amanha (segunda-feira)", "hoje", "segunda-feira"
-  const when = (m, s) => { if (!m.next) return ''; const d = L(s, ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'], ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'])[m.next.weekday]; return m.next.in === 0 ? L(s, 'hoje', 'hoy') : m.next.in === 1 ? L(s, 'amanhã', 'mañana') + ` (${d})` : d; };
+  const when = (m, s) => { if (!m.next) return ''; const d = L(s, ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'], ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'])[m.next.weekday]; return m.next.in === 0 ? L(s, 'hoje', 'hoy') : m.next.in === 1 ? L(s, 'amanhã', 'mañana') + ` (${d})` : m.next.in > 6 || (m.off || []).length ? `${d}, ${m.next.date}` : d; };
+  const OFF = (m, s) => (m.off || []).filter((o) => o.in > (m.open ? 0 : m.next ? m.next.in : 0)).map((o) => L(s, `\nAtenção: *${['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'][o.weekday]}, ${o.date}*, não abrimos.`, `\nAtención: el *${o.date}* no abrimos.`)).join('');
   const HOURS = (s) => L(s, 'Atendemos de *segunda a sexta, das 10h30 às 14h30*.', 'Atendemos de *lunes a viernes, de 10h30 a 14h30*.');
-  const closedText = (m, s) => L(s, 'Agora a gente está fechado. ', 'Ahora estamos cerrados. ') + (m.next ? L(s, `Voltamos *${when(m, s)}, a partir das 10h30*. 😉\n`, `Volvemos *${when(m, s)}, a partir de las 10h30*. 😉\n`) : '') + HOURS(s);
+  const closedText = (m, s) => L(s, 'Agora a gente está fechado. ', 'Ahora estamos cerrados. ') + (m.next ? L(s, `Voltamos *${when(m, s)}, a partir das 10h30*. 😉\n`, `Volvemos *${when(m, s)}, a partir de las 10h30*. 😉\n`) : '') + HOURS(s) + OFF(m, s);
   function menuText(m, s) {
     if (!m.open) return closedText(m, s);
     const nm = (d) => (s.lang === 'es' ? (ESN[d.slug] || d.name) : d.name);
     return L(s, '*Cardápio de hoje* (marmita R$ 10):\n', '*Menú de hoy* (almuerzo R$ 10):\n') + m.dishes.map((d) => `• ${nm(d)}${m.sold[d.slug] ? L(s, ' (esgotado)', ' (agotado)') : ''}`).join('\n') +
       L(s, '\n• Suco natural de goiaba ou manga: R$ 3 (2 por R$ 5)', '\n• Jugo natural de guayaba o mango: R$ 3 (2 por R$ 5)');
   }
-  const info = (m, s, text, p) => duvida(text, { m, p, active: s.step !== 'idle', pending: s.pending, HOURS: HOURS(s), closedText: m.open ? '' : closedText(m, s), when: when(m, s), hello: 'oi', menuText: m.open ? menuText(m, s) : '' });
+  const info = (m, s, text, p) => duvida(text, { m, p, active: s.step !== 'idle', pending: s.pending, HOURS: HOURS(s) + OFF(m, s), closedText: m.open ? '' : closedText(m, s), when: when(m, s), hello: 'oi', menuText: m.open ? menuText(m, s) : '' });
   const HOWTO = (s) => L(s, 'Escreva o que você quer, com a quantidade. Exemplo:\n_2 frango e 1 suco de manga_', 'Escribe lo que quieres, con la cantidad. Ejemplo:\n_2 pollo y 1 jugo de mango_');
   const PERSON = (s) => L(s, '*0* - Falar com uma pessoa', '*0* - Hablar con una persona');
   const ALTER = (s) => { s.opt = null; s.pending = 'alter'; s.step = 'collecting'; return L(s, 'O que você quer mudar? Escreva do seu jeito. Exemplos:\n_troca o frango por omelete_\n_mais 1 suco de goiaba_\n_tira o suco_', '¿Qué quieres cambiar? Escríbelo a tu manera. Ejemplos:\n_cambia el pollo por tortilla_\n_quita el jugo_'); };

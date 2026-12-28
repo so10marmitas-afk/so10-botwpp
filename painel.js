@@ -10,7 +10,7 @@ main{max-width:920px;margin:0 auto;padding:20px;display:grid;grid-template-colum
 <section><h2>WhatsApp</h2><p class="s" id="wa">Ligando…</p><div id="qr"></div><p id="rec"></p></section>
 <section><h2>Impressora</h2><p class="s" id="imp">Procurando…</p><select id="sel" aria-label="Impressora"></select><button id="tst">Imprimir teste</button><p id="msg" role="status"></p></section>
 <section><h2>Robô</h2><p class="s" id="modo"></p><p>Para trocar entre observar e atender, use a tela <b>Conversas</b> do sistema.</p></section>
-<section><h2>Sistema</h2><p class="s" id="bco"></p><p><a href="https://so10marmitas.com.br/equipe/conversas.html">Abrir as conversas</a></p><small>Pode fechar esta janela: o programa continua ligado.</small></section></main><script>
+<section><h2>Sistema</h2><p class="s" id="bco"></p><p><a href="https://so10marmitas.com.br/equipe/conversas.html">Abrir as conversas</a></p><small>Pode fechar esta janela: o programa continua ligado.<br><span id="ver"></span></small></section></main><script>
 const $=i=>document.getElementById(i),set=(i,t,c)=>{$(i).textContent=t;$(i).className='s '+(c||'')};let lq='',ls='';
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'x-so10':'1'},body:JSON.stringify(b||{})}).then(async r=>{const t=await r.text();if(!r.ok)throw Error(t);return t});
 async function go(){let d;try{d=await(await fetch('/estado')).json()}catch(e){set('wa','Programa desligado. Reinicie o computador.','bad');return}
@@ -19,7 +19,7 @@ if(d.svg!==lq){lq=d.svg;$('qr').innerHTML=d.svg?d.svg+'<ol><li>No celular da loj
 $('rec').textContent=d.whatsapp==='conectado'?'Mensagens recebidas desde que ligou: '+d.recebidas+(d.ilegiveis?' ('+d.ilegiveis+' chegaram sem dar para ler)':''):'';
 set('imp',d.impressora?(d.erroImpressao?'Erro: '+d.erroImpressao:'Pronta: '+d.impressora):(d.erroImpressao||'Procurando…'),d.impressora&&!d.erroImpressao?'ok':'bad');
 const s=JSON.stringify(d.impressoras)+d.escolhida;if(s!==ls){ls=s;$('sel').replaceChildren(...[{nome:''}].concat(d.impressoras).map(p=>{const o=new Option(p.nome||'Escolher sozinho',p.nome);o.selected=p.nome===(d.escolhida||'');return o}))}
-set('modo',d.modo==='atender'?'Atendendo os clientes':'Só observando',d.modo==='atender'?'ok':'wait');set('bco',d.banco==='ok'?'Ligado ao sistema':'Sem ligação com o sistema: '+(d.banco||'…'),d.banco==='ok'?'ok':'bad')}
+set('modo',d.modo==='atender'?'Atendendo os clientes':'Só observando',d.modo==='atender'?'ok':'wait');$('ver').textContent='Versão '+(d.versao||'inicial')+'. Atualiza sozinho pela internet.'+(d.atualizacao?' Última tentativa: '+d.atualizacao:'');set('bco',d.banco==='ok'?'Ligado ao sistema':'Sem ligação com o sistema: '+(d.banco||'…'),d.banco==='ok'?'ok':'bad')}
 $('tst').onclick=()=>{$('msg').textContent='Enviando…';post('/teste').then(()=>$('msg').textContent='Enviado. Confira o papel.').catch(e=>$('msg').textContent='Não imprimiu: '+e.message)};
 $('sel').onchange=e=>post('/impressora',{nome:e.target.value}).then(go);go();setInterval(go,2000)</script></html>`;
 function start(ctx, onReady) {
