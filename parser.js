@@ -24,8 +24,22 @@ function dishKeys(d) {
   return { phrase: norm(d.name), toks, al };
 }
 
+// erro de digitacao: "toscada", "fango", "calabreza". So palavra longa, mesma inicial, 1 letra errada (2 nas bem longas)
+const NAOERRO = new Set(['barata', 'frente', 'franco', 'franca', 'batida', 'assado', 'assada', 'feijoada', 'bebida']);
+function longe(a, b) { // distancia de edicao, contando letra trocada de lugar como 1
+  const D = [...Array(a.length + 1)].map((_, i) => [i]); for (let j = 0; j <= b.length; j++) D[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) D[i][j] = Math.min(D[i][j], D[i - 2][j - 2] + 1); }
+  return D[a.length][b.length];
+}
+function corrige(tokens, dishes) {
+  const certas = new Map(Object.keys(DRINK_WORDS).map((k) => [k, DRINK_WORDS[k]])); dishes.forEach((d) => { const k = dishKeys(d); new Set([...k.toks, ...k.al]).forEach((t) => certas.set(t, (certas.get(t) || '') + d.slug)); });
+  const alvo = [...certas.keys()].filter((t) => t.length >= 6 && !NAOERRO.has(t));
+  return tokens.map((t) => { if (t.length < 5 || certas.has(t) || NAOERRO.has(t) || /\d/.test(t)) return t; const c = alvo.filter((k) => k[0] === t[0] && longe(t, k) <= (k.length >= 8 ? 2 : 1)); return c.length && new Set(c.map((k) => certas.get(k))).size === 1 ? c[0] : t; });
+}
+
 // acha mencoes: devolve [{pos, len, kind, id}]
 function findMentions(tokens, dishes) {
+  tokens = corrige(tokens, dishes);
   const hits = [];
   const keys = dishes.map((d) => ({ d, k: dishKeys(d) }));
   // 1) frase completa ou par de palavras distintivas ("frango assado")

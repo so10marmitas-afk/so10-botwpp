@@ -43,8 +43,8 @@ function duvida(text, c) {
   // assunto que e da equipe, mesmo no meio do pedido
   if (!p.address && c.pending !== 'address' && has('equipe')) return { team: 'Assunto para a equipe: ' + text.slice(0, 120), stop: true };
   const move = p.edits || p.newAddr || p.pay || p.change !== undefined || p.delivery !== null || p.address || p.obs;
+  if (!p.hasOrderData && !p.edits && (/ (taxas?|frete) /.test(x) || / (quanto|valor|preco|qual)( [a-z]+){0,4} (entregas?|entregar|delivery) /.test(x)) && (q || / (qual|quanto|valor|vai ser|taxa|frete) /.test(x)) && !/ (bairros?|regiao|voces|vcs) .*(entrega|entregam)/.test(x)) return { say: TAXA };
   if (active && (p.hasOrderData || move || p.yes || p.no) && !has('horas') && !(has('cardapio') && !order) && !(q && has('outraBebida'))) return null; // esta respondendo o pedido
-  if (order && !m.open && q && has('preco')) return { say: PRE };
   if (order && !has('tamanho')) return null;
   if (!order && has('aviso') && !/\?/.test(text)) return { say: 'Combinado! 😉 ' + c.HOURS };
   if (!order && has('local')) return { say: 'Não temos lugar para comer aqui. É para *retirar* ou *entrega*. 😉' };
@@ -87,6 +87,11 @@ function duvida(text, c) {
   if (!m.open && /\?/.test(text) && !/ (esta ai|ola|oi) /.test(x) && !order && !num && !p.otherDay && x.trim().split(' ').length > 1) return { team: 'Pergunta do cliente: ' + text.slice(0, 120) };
   return null;
 }
+// separa a mensagem por assunto: "2 frango, onde fica? aceita cartao?" -> ["2 frango", "onde fica?", "aceita cartao?"]
+const Q = "(?:voc[eê]s?|vcs?|onde|aceitam?|o que|oq|qual|quais|quanto|qto|que horas|tem|vem|vai (?:talher|garfo)|demora|se (?:entregam?|tem|aceitam?|voc[eê]s?|vcs?)|d[aá] pra|passa|faz|fazem)(?![\\wà-ú])";
+const partes = (t) => String(t).split(new RegExp('(?<=\\?)\\s+|\\n+|[,;.!]\\s+(?=' + Q + ')|\\s+(?:e|mas|tb|também)\\s+(?=' + Q + ')', 'i')).map((x) => x.trim()).filter(Boolean);
+const OI = (t) => T.oi.test(norm(t)), quer = (t) => ASK.test(norm(t).replace(/^ se /, ' ')) || /\?\s*$/.test(t);
 const PRE = 'A marmita (½ kg) é *R$ 10*. Suco natural R$ 3 (2 por R$ 5). Entrega de R$ 2 a R$ 5, conforme o endereço.';
-const DEL = 'Fazemos entrega, sim! A taxa é de *R$ 2 a R$ 5*, conforme o endereço. Me manda a rua, o número e o bairro junto com o pedido, que a cozinha confirma.';
-module.exports = { duvida, norm, dayOf };
+const TAXA = 'A entrega custa de *R$ 2 a R$ 5*, conforme a distância. A cozinha vê o seu endereço e eu te passo o valor certo *antes de você pagar*.';
+const DEL = 'Fazemos entrega aqui na região, sim! A taxa é de *R$ 2 a R$ 5*, conforme o endereço. Me manda a rua, o número e o bairro junto com o pedido, que a cozinha confirma.';
+module.exports = { partes, quer, OI, DEL, duvida, norm, dayOf };

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ensaio do robô</title>
+<meta name="claude:search" content="Simulador de conversa do robô de WhatsApp da SÓ 10 Marmitas. A pessoa escreve como cliente, o robô responde com a loja aberta às 11h, e ao lado aparece o pedido que sairia na cozinha, com botões de taxa, saída e mudança. Visual de chat com faixa vermelha e amarela. Também chamado de sandbox ou chat de teste.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff8e1,#17120b);--ink:light-dark(#1f1a12,#f7edd2);--mu:light-dark(#5d5444,#c4b796);--p:light-dark(#fff,#241d13);--ln:light-dark(#e6d9a8,#43381f);--me:light-dark(#ffd60a,#6b5600);--red:#d61f26}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column}
+header{background:var(--red);color:#fff;padding:10px 16px;display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap}
+h1{font-size:24px;font-weight:900;line-height:1.05;margin:0}
+header p{margin:0;font-size:14px;flex:1 1 200px}
+#hora{font-weight:900;font-size:24px;font-variant-numeric:tabular-nums}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px)}
+#conv{display:flex;flex-direction:column;min-height:0}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+.b{max-width:min(82%,560px);padding:9px 12px;border-radius:12px;background:var(--p);border:1px solid var(--ln);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}
+.eu{align-self:flex-end;background:var(--me);border-color:transparent}
+.n{align-self:center;font-size:14px;color:var(--mu);text-align:center;max-width:90%}
+.n.eq{color:#fff;background:var(--red);padding:6px 12px;border-radius:8px}
+form{display:flex;gap:8px;padding:8px 16px 14px}
+textarea{flex:1;font:inherit;padding:11px 12px;border:2px solid var(--ln);border-radius:10px;background:var(--p);color:var(--ink);resize:none;height:48px}
+button{font:700 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:2px solid var(--ln);background:var(--p);color:var(--ink);cursor:pointer}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+#extra{padding:0 16px}
+aside{border-left:1px solid var(--ln);padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+h2{font-size:18px;margin:0}
+.cmd{background:#fff;color:#111;padding:14px;border-radius:4px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd b{font-size:20px}
+aside p{margin:0;color:var(--mu);font-size:15px}
+@media(max-width:680px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}aside{border-left:0;border-top:1px solid var(--ln);max-height:32vh;padding:12px 16px}#extra{flex-wrap:nowrap;overflow-x:auto}#extra button{flex:none}}
+</style></head><body>
+<header><h1>Ensaio do robô</h1><p>Segunda, 28/12, loja aberta. Nada daqui vira pedido de verdade.</p><span id="hora">11:00</span></header>
+<main><section id="conv" aria-label="Conversa"><div id="log" aria-live="polite"></div>
+<div id="extra" class="row"><button data-k="image">Foto do Pix</button><button data-k="audio">Áudio</button><button data-k="localizacao">Localização</button><button id="copia">Copiar conversa</button><button id="zera">Recomeçar</button></div>
+<form id="f"><textarea id="t" aria-label="Escreva como cliente" placeholder="Escreva como cliente"></textarea><button class="go">Enviar</button></form></section>
+<aside><h2>Na cozinha</h2><div id="coz"></div></aside></main>
+<script>
+const MOD = {}, CACHE = {}, req = (n) => { n = n.replace('./', ''); if (!CACHE[n]) { const m = { exports: {} }; CACHE[n] = m; MOD[n](m, m.exports, req); } return CACHE[n].exports; };
+/*MODULOS*/
+{
+const $ = (i) => document.getElementById(i), { makeBot } = req('./flow'), N = req('./notifier');
+const pr = (slug, name) => ({ slug, name, price_cents: 1000 }), su = (slug, name) => ({ slug, name, price_cents: 300, pair_price_cents: 500 });
+const dishes = [pr('carne-moida-batata', 'Carne moída com batata'), pr('frango-assado', 'Frango assado'), pr('toscana-assada', 'Toscana assada'), pr('omelete', 'Omelete'), pr('calabresa-acebolada', 'Calabresa acebolada')], drinks = [su('goiaba', 'Suco de goiaba'), su('manga', 'Suco de manga')];
+const week = { 1: dishes.map((d) => d.name), 2: ['Feijão preto com bisteca', 'Frango ao molho', 'Toscana assada', 'Omelete', 'Calabresa acebolada'] };
+const INI = Date.parse('2026-12-28T11:00:00-03:00'), t0 = Date.now(), now = () => INI + Date.now() - t0, brl = (c) => 'R$ ' + (c / 100).toFixed(2).replace('.', ',');
+const hhmm = () => new Date(now()).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+let orders, chat, bot, num, fila = [], timer, vez = 0;
+const nome = (id) => [...dishes, ...drinks].find((x) => x.slug === id).name;
+const soma = (it) => { const q = (k) => it.filter((i) => i.kind === k).reduce((a, i) => a + i.qty, 0), d = q('drink'); return q('dish') * 1000 + Math.floor(d / 2) * 500 + (d % 2) * 300; };
+const put = (o, p) => { const fee = p.is_delivery && o.address === p.address ? o.delivery_fee_cents || 0 : 0; return Object.assign(o, { items: p.items, order_items: p.items.map((i) => ({ name: nome(i.id), qty: i.qty })), subtotal_cents: soma(p.items), delivery_fee_cents: fee, total_cents: soma(p.items) + fee, is_delivery: p.is_delivery, address: p.address, pay_method: p.pay_method, cash_change_for_cents: p.cash_change_for_cents, notes: p.notes, fee_pending: p.is_delivery && !fee }); };
+const say = (k, t) => { chat.push([k, t]); const d = document.createElement('div'); d.className = k === 'cliente' ? 'b eu' : k === 'robo' ? 'b' : k === 'equipe' ? 'n eq' : 'n'; ((k === 'equipe' ? 'Chamou a equipe: ' : '') + t).split(/\*([^*\n]+)\*/).forEach((x, i) => { if (i % 2) { const b = document.createElement('b'); b.textContent = x; d.append(b); } else d.append(x); }); $('log').append(d); $('log').scrollTop = 1e9; };
+function novo() {
+  orders = []; chat = []; num = 10; fila = []; vez++; clearTimeout(timer); $('log').textContent = '';
+  bot = makeBot({ now, joinMinutes: 90, menu: async () => ({ open: true, today: 1, week, dishes, drinks, sold: {}, pixKey: '11926680866' }),
+    handoff: async (h) => say('equipe', h.reason), lastAddress: async () => (orders.filter((o) => o.address).at(-1) || {}).address || null,
+    lastOrder: async () => { const o = orders.at(-1); return o && o.status !== 'cancelado' ? structuredClone(o) : null; },
+    createOrder: async (p) => { const o = put({ id: num, number: ++num, created_at: new Date(now()).toISOString(), status: 'novo', paid: false }, p); orders.push(o); return { number: o.number, total_cents: o.total_cents, fee_pending: o.fee_pending }; },
+    requestChange: async (p) => { const o = orders.find((y) => y.id === p.order_id); if (!['novo', 'preparando'].includes(o.status)) throw new Error('order_locked'); if (p.withdraw) { o.change_state = null; return { number: o.number }; } Object.assign(o, { change_req: structuredClone(p), change_state: 'pedido', change_at: now() }); return { number: o.number }; } });
+  say('nota', 'Conversa nova. Escreva como um cliente escreveria.'); cozinha();
+}
+async function manda(text, kind) {
+  const v = vez; try { const r = await bot.onMessage({ phone: '11900000000', name: 'Cliente', text, kind }); if (v !== vez) return; if (!r.replies.length) say('nota', 'O robô ficou quieto (esperando a equipe ou sem o que responder).'); r.replies.forEach((t) => say('robo', t)); } catch (e) { say('nota', 'Erro do robô: ' + e.message); } cozinha();
+}
+function cozinha() {
+  const c = $('coz'), o = orders.at(-1); c.textContent = ''; if (!o) { const p = document.createElement('p'); p.textContent = 'O pedido aparece aqui quando o cliente confirmar.'; return c.append(p); }
+  const d = document.createElement('div'), b = document.createElement('b'); d.className = 'cmd'; b.textContent = 'Pedido #' + o.number + (o.status === 'cancelado' ? ' CANCELADO' : ''); d.append(b, '\n' + o.order_items.map((i) => i.qty + 'x ' + i.name).join('\n') + '\n\n' + (o.is_delivery ? 'ENTREGA\n' + o.address : 'RETIRADA') + '\n' + (o.pay_method === 'pix' ? 'Pix' : 'Dinheiro' + (o.cash_change_for_cents ? ', troco para ' + brl(o.cash_change_for_cents) : '')) + (o.paid ? ' (pago)' : '') + (o.notes ? '\nObs: ' + o.notes : '') + '\n' + (o.is_delivery ? 'Entrega: ' + (o.fee_pending ? 'falta a taxa' : brl(o.delivery_fee_cents)) + '\n' : '') + 'Total: ' + brl(o.total_cents)); c.append(d);
+  const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '10px'; const bt = (t, fn) => { const x = document.createElement('button'); x.textContent = t; x.onclick = () => { const was = N.stateKey(o); fn(); const m = N.message(o, was, '11926680866'); say('nota', 'Cozinha: ' + t); if (m) say('robo', m); cozinha(); }; r.append(x); };
+  if (o.change_state === 'pedido') { const q = o.change_req, p = document.createElement('p'); p.style.marginTop = '10px'; p.textContent = 'Cliente pediu: ' + (q.cancel ? 'cancelar' : q.note); c.append(p);
+    bt('Aprovar', () => { o.change_state = 'aprovada'; o.cancel = q.cancel; if (q.cancel) o.status = 'cancelado'; else { const w = o.total_cents, pago = o.paid; put(o, q); o.change_due = pago ? o.total_cents - w : 0; if (o.change_due > 0) o.paid = false; } }); bt('Não dá', () => { o.change_state = 'recusada'; o.cancel = q.cancel; }); }
+  else if (o.status === 'novo') { if (o.fee_pending) [200, 300, 400, 500].forEach((f) => bt('Taxa ' + brl(f).replace(',00', ''), () => { o.delivery_fee_cents = f; o.fee_pending = false; o.total_cents = o.subtotal_cents + f; })); if (!o.paid && o.pay_method === 'pix') bt('Pix recebido', () => { o.paid = true; }); bt(o.is_delivery ? 'Saiu para entrega' : 'Pronto', () => { o.status = o.is_delivery ? 'em_entrega' : 'pronto'; }); }
+  c.append(r); $('log').scrollTop = 1e9;
+}
+$('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (!t) return; $('t').value = ''; say('cliente', t); fila.push(t); clearTimeout(timer); timer = setTimeout(() => { const x = fila.join('\n'); fila = []; manda(x, 'text'); }, 1500); $('t').focus(); };
+$('t').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit(); } };
+document.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { say('cliente', '[' + b.textContent + ']'); manda('', b.dataset.k); }; });
+$('zera').onclick = novo;
+$('copia').onclick = async () => { const t = chat.map(([k, x]) => k + ': ' + x).join('\n'); try { await navigator.clipboard.writeText(t); $('copia').textContent = 'Copiada'; } catch (e) { $('copia').textContent = 'Não deu para copiar'; } setTimeout(() => { $('copia').textContent = 'Copiar conversa'; }, 1800); };
+setInterval(() => { $('hora').textContent = hhmm(); }, 1000); novo();
+}
+</script></body></html>

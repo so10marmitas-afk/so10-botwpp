@@ -49,7 +49,7 @@ async function menu() {
       if (offs.includes(add(i))) continue;
       const w = (dow(day) + i) % 7, n = sched.find((x) => x.weekday === w && x.open && x.menu_id);
       if (!n || (i === 0 && (S.orders_closed_day === day || now >= mins(S.order_open, '05:00')))) continue;
-      const d = add(i); v.next = { in: i, weekday: w, date: d.slice(8) + '/' + d.slice(5, 7), dishes: of(n.menu_id).map((x) => x.name) };
+      const d = add(i); v.next = { in: i, weekday: w, date: d.slice(8) + '/' + d.slice(5, 7), dishes: of(n.menu_id).map((x) => x.name), items: of(n.menu_id) };
     }
   }
   if (v.open) {

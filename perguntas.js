@@ -45,7 +45,7 @@ module.exports = [
   ['Lote 3: horas',{a: HORA, f: HORA},['vcs tão aí hoje? abre quando','qual o dia que vcs não abrem','sabado tem marmita?','abre na véspera de ano novo?','atende até as 15h?','oii vcs ja estao atendendo?','pode pedir até que hora','funciona aos domingos?','qual horário vocês começam a entregar']],
   ['Lote 3: cardapio',{a:/Frango/,f:/ardápio|fechado/},['quais são os sabores das marmitas?','oq vcs tem de comida','fala ai oq tem','cardapio vc pode mandar?','oi tem marmita hoje','tem oq de mistura','qual vai ser hoje','quero saber o cardápio','me mostra as opções','quero ver as marmitas']],
   ['Lote 3: amanha',{a:/terça-feira.*terça/s,f:/segunda-feira.*Frango/s},['e o de amanhã?','amanhã é o que?','vai ter o que amanhã?','queria saber o cardápio de amanhã','vc sabe o cardápio de amanhã?','cardápio p amanhã','qual será o cardápio de amanhã?']],
-  ['Lote 3: preco',{a:/R\$ 10/,f:/R\$ 10/},['qual valor?','quanto está?','quanto é a comida','preco da marmitex por favor','marmita quanto','é quantos reais?','quanto pago numa marmita','quanto dá 2 marmitas?','oi bom dia quanto custa a marmita?']],
+  ['Lote 3: preco',{a:/R\$ 10/,f:/R\$ 10/},['qual valor?','quanto está?','quanto é a comida','preco da marmitex por favor','marmita quanto','é quantos reais?','quanto pago numa marmita','oi bom dia quanto custa a marmita?']],
   ['Lote 3: suco',{a:/goiaba|R\$ 3/,f:/goiaba|R\$ 3/},['tem suco hoje?','qual o preço do suco','vocês vendem bebida','tem uma bebida gelada?','suco de que sabor?']],
   ['Lote 3: entrega',{a:/R\$ 2 a R\$ 5/,f:/R\$ 2 a R\$ 5/},['você entrega?','entregam na zona norte?','qual o valor pra entregar','consegue entregar aqui no meu trabalho?','entrega no hospital?','faz entrega hoje?']],
   ['Lote 3: onde',{a:/Rua Verso/,f:/Rua Verso/},['qual é o endereço de vcs','em que lugar vocês ficam?','onde vcs tão localizados','vcs são de onde?','manda o endereço ai']],
@@ -55,5 +55,6 @@ module.exports = [
   ['Lote 3: equipe',{a:'equipe',f:'equipe'},['meu pedido veio errado','faltou uma marmita','cobraram errado','vcs fornecem marmita pra obra?','quero trabalhar com vocês','quero cancelar meu pedido de ontem','posso trocar o arroz por salada?','tem como tirar a cebola?']],
   ['Lote 3: quieto',{a:null,f:null,semEquipe:1},['okk','ta certo','ah entendi','de boa','obrigadooo','hahaha','blz vlw','👌','sem problemas','nossa que delicia']]
   ,['Acompanhamento, outros jeitos', { a: /arroz, feijão/, f: /arroz, feijão/ }, ['qual o acompanhamento?', 'vem mandioca?']]
+  ,['Conta', { a: /20,00|Quais pratos/, f: /20,00/ }, ['quanto dá 2 marmitas?']]
   ,['Sobre ter marmita', { a: /Frango|terça/, f: /fechado|segunda/ }, ['vai ter marmita amanhã?', 'hoje tem marmita?', 'ainda tem marmita?']]
 ];
