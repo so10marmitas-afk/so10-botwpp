@@ -36,6 +36,8 @@ async function menu() {
   sched.forEach((x) => { if (x.open && x.menu_id) v.week[x.weekday] = of(x.menu_id).map((d) => d.name); });
   const S = Object.fromEntries((cfg || []).map((c) => [c.key, c.value]));
   v.pixKey = S.pix_key || null;
+  v.extras = Array.isArray(S.extras) ? S.extras : []; // adicionais com preco (Ajustes)
+  const semSuco = S.drinks_off && S.drinks_off.day === day ? S.drinks_off.slugs || [] : []; v.drinksOff = drinks.filter((x) => semSuco.includes(x.slug)); v.drinks = drinks.filter((x) => !semSuco.includes(x.slug));
   // dias fechados marcados em Ajustes (feriado, recesso)
   const offs = Array.isArray(S.closed_dates) ? S.closed_dates : [], add = (n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   v.off = []; for (let i = 0; i < 7; i++) { const d = add(i), w = (dow(day) + i) % 7; if (offs.includes(d) && v.week[w]) { v.off.push({ in: i, weekday: w, date: d.slice(8) + '/' + d.slice(5, 7) }); if (i) delete v.week[w]; } }

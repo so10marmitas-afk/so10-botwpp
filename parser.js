@@ -100,13 +100,53 @@ function modes(tokens) {
 const YES = new Set(['sim', 'si', 'claro', 'dale', 'listo', 'correcto', 's', 'ss', 'isso', 'pode', 'confirmo', 'confirma', 'confirmado', 'confirmar', 'ok', 'okay', 'certo', 'certinho', 'correto', 'fechado', 'fechou', 'fecha', 'beleza', 'blz', 'bora', 'positivo', 'perfeito', 'show', 'uhum', 'aham', 'yes']);
 const FILL = new Set(['mesmo', 'ser', 'manda', 'mandar', 'ai', 'ta', 'esta', 'tudo', 'por', 'favor', 'pfv', 'pf', 'obrigado', 'obrigada', 'obg', 'gracias', 'valeu', 'vlw', 'o', 'e', 'eh', 'meu', 'pedido', 'cozinha', 'pra', 'para', 'a', 'moco', 'moca', 'amigo', 'amiga', 'querida', 'querido', 'so', 'fazer', 'fazendo', 'preparar', 'lancar', 'bien', 'esta_bien', 'asi', 'es', 'to', 'de', 'acordo', 'aguardo', 'aguardando', 'ja']);
 
+// OBSERVACOES ("pouco arroz", "capricha no feijao") e ADICIONAIS ("mistura extra", "com ovo frito"). Tira do texto o que achou, para nao virar outra marmita.
+const ACO = '(?:arroz|feijao|macarrao|farofa|molho|caldo|sal|batata|cebola|salada|pimenta|tempero)', NQ = '(?:(\\d|uma?|dois|duas|tres) )?', EXI = '(arroz|feijao|macarrao|farofa|salada|mistura|carne|proteina|bife|ovo)s?';
+const EXT = [ // o ultimo grupo e o que foi pedido; o outro, a quantidade
+  new RegExp(`\\b(?:(?:com|mais|e|quero|manda) )*${NQ}${EXI} (?:frito |cozido )?(?:extra|a mais|adicional|dobrad[oa]|em dobro)s?\\b`),
+  new RegExp(`\\b(?:(?:com|mais|e|quero|manda|o) )*(?:dobro|dobrad[oa]|dupla|duas) (?:de |da |do )?(mistura|carne|proteina)s?\\b(?! moida| assada| seca| de panela)`),
+  new RegExp(`\\b(?:com )?mais ${NQ}(mistura|proteina|bife)s?\\b`),
+  new RegExp(`\\b(?:(?:com|mais|e|quero|manda) )*${NQ}(?:adicional|adicionais|acrescimo|porcao|porcoes|extra)(?: extra)? (?:de |do |da )?${EXI}\\b`)];
+const OVO = [new RegExp(`\\b(?:e )?(?:com|mais) ${NQ}(ovo)s?(?: frito| cozido| estalado| por cima| em cima)s?\\b`), new RegExp(`\\bcom ${NQ}(ovo)s?\\b`), new RegExp(`\\b(?:e |mais )?${NQ}(ovo)s? (?:frito|estalado|cozido)s?\\b`)];
+const LIV = [
+  new RegExp(`\\b(?:um pouco (?:mais|menos)|um pouquinho mais|pouc[oa]|pouquinh[oa]|menos|bastante|muit[oa]|mais|capricha\\w*(?: bem)?|reforca\\w*) (?:de |do |da |no |na |nos |o |a )?${ACO}\\b(?! (?:preto|carioca|gordo|com ))`, 'g'),
+  new RegExp(`\\b(?:${ACO}|mistura|carne) (?:bem )?(?:separad[oa]|a parte|por cima|por baixo|do lado|em cima|embaixo)\\b`, 'g'), new RegExp(`\\bsepara(?:d[oa])? (?:o |a )?(?:${ACO}|mistura|carne)\\b`, 'g'),
+  /\b(?:bem|mal|mais|menos) (?:passad|assad|frit|torrad)[a-z]+\b/g, /\bcaprich[a-z]+ (?:na|nessa) (?:mistura|carne|marmita|comida)\b/g];
+const bonito = (t) => t.replace(/macarrao/g, 'macarrão').replace(/feijao/g, 'feijão').replace(/\ba parte\b/g, 'à parte');
+const nq = (t) => (!t ? 1 : /^\d/.test(t) ? +t : NUM[t] || 1);
+function observa(raw, dishes) {
+  const r = { obs: [], ext: [], n: norm(raw), q: /\?/.test(raw) }, ach = (t) => new Set(findMentions(t.split(' ').filter(Boolean), dishes).hits.map((h) => h.id));
+  const semExt = /\b(?:sem|tira|tirar|cancela|nao quero) (?:mais )?(?:o |a |os |esse |essa )?(?:adicional|adicionais|extra|(?:mistura|carne|ovo) extra)\b/; if (semExt.test(r.n)) { r.semExt = true; r.n = r.n.replace(semExt, ' '); }
+  const corta = (re) => { let m; for (let i = 0; i < 5 && (m = re.exec(r.n)); i++) { const g = m.slice(1), k = g[g.length - 1]; r.ext.push({ k: /carne|proteina|bife/.test(k) ? 'mistura' : k, q: g.length > 1 ? nq(g[0]) : 1 }); r.n = r.n.slice(0, m.index) + ' ' + r.n.slice(m.index + m[0].length); } };
+  EXT.forEach(corta); // ovo so e adicional quando ja tem outro prato na frase; sozinho e a marmita de omelete
+  OVO.forEach((re) => { const m = re.exec(r.n); if (m && ach(r.n.slice(0, m.index)).size) corta(re); });
+  if (r.q && !/\b(quero|manda|coloca|poe|me ve)\b/.test(r.n)) { r.duv = r.ext; r.ext = []; } // "tem mistura extra?" e pergunta
+  const todos = ach(r.n), segs = String(raw).split(/\n|[,;]|\.\s|\s+e\s+(?=(?:\d|uma?|dois|duas|tr[eê]s)\s)/i).map(norm).filter((x) => x.trim()); let ant = '';
+  segs.forEach((sg, i) => {
+    const l = [], so = sg.match(new RegExp(`\\b(?:so|somente|apenas) (?:com )?(?:o |a )?(macarrao|arroz|feijao|farofa|mistura)\\b`));
+    let c = sg; if (!r.duv) LIV.forEach((re) => { (c.match(re) || []).forEach((x) => { l.push(x); r.n = r.n.replace(x, ' '); }); c = c.replace(re, ' '); });
+    if (so) l.push('só ' + so[1]);
+    (c.match(/(?:\b(?:uma?|\d|dois|duas) )?\bsem (?!troco|taxa|pressa|problema|entrega|suco|nada|querer|demora|internet|dinheiro|pix|duvida|adicional|extra)(?:o |a )?[a-z]{3,}(?: (?:e|nem) (?:sem )?(?!troco|pix|\d)[a-z]{4,}(?= |$))?/g) || []).forEach((x) => l.push(x.replace(/^(?:uma?) /, '1 ').replace(/^dois |^duas /, '2 ')));
+    const h = [...ach(c)]; if (h.length === 1) ant = h[0]; else if (h.length) ant = '';
+    if (!l.length) return;
+    const de = h.length === 1 ? h[0] : !h.length && ant && segs.slice(i + 1).some((x) => ach(x).size) ? ant : '', qt = de && h.length ? (/^\D*?\b(\d|uma?|dois|duas|tres)\b/.exec(sg) || [])[1] : '';
+    r.obs.push(bonito((de && todos.size > 1 ? (qt ? nq(qt) + 'x ' : '') + dishes.find((d) => d.slug === de).name + ': ' : '') + l.join(', ')));
+  });
+  return r;
+}
+// adicional com preco cadastrado em Ajustes entra na conta; sem preco, a equipe combina
+function precoExtras(p, lista) {
+  const tem = (k) => (lista || []).find((x) => norm(x.name).includes(norm(k))), out = {}; let falta = [];
+  (p.extras || []).forEach((e) => { const x = tem(e.k) || (e.prato && tem('mistura')); if (x) out[x.slug] = (out[x.slug] || 0) + e.q; else falta.push(e); });
+  return { tem: out, falta: falta.map((e) => (e.q > 1 ? e.q + ' ' : '') + 'adicional de ' + bonito(e.k)).join(', '), acha: tem };
+}
 function parse(text, ctx) {
   // ctx: { dishes:[{slug,name}], drinks:[{slug,name}] }
   const lns = String(text || '').split('\n'), had = new Set(); // a mesma linha mandada duas vezes conta uma vez
   const raw = lns.filter((l) => { const k = norm(l); if (k.length > 3 && had.has(k)) return false; had.add(k); return true; }).join('\n');
-  const n = norm(raw);
+  const O = observa(raw, ctx.dishes || []), n = O.n.replace(/ +/g, ' ');
   const tokens = n.split(' ').filter(Boolean);
-  const out = { items: {}, drinks: {}, unassigned: 0, ambiguous: [], removed: {}, swapFrom: [], obs: '', said: 0, more: false, only: false, hold: false, thanks: false, delivery: null, pay: null, change: undefined, address: null, name: null, yes: false, no: false, wantsHuman: false, greeting: false, menu: false, status: false, cancel: false };
+  const out = { items: {}, drinks: {}, unassigned: 0, ambiguous: [], removed: {}, swapFrom: [], obs: '', extras: [], said: 0, more: false, only: false, hold: false, thanks: false, delivery: null, pay: null, change: undefined, address: null, name: null, yes: false, no: false, wantsHuman: false, greeting: false, menu: false, status: false, cancel: false };
 
   const { hits, ambiguous } = findMentions(tokens, ctx.dishes);
   // mesma mencao com duas palavras ("bisteca com feijao") conta uma vez
@@ -121,7 +161,7 @@ function parse(text, ctx) {
   merged.forEach((h) => {
     if (tokens[h.pos - 1] === 'sem' || (tokens[h.pos - 2] === 'sem' && /^(o|a)$/.test(tokens[h.pos - 1]))) return; // "sem feijao" e observacao, nao prato
     const bf = tokens.slice(Math.max(0, h.pos - 3), h.pos).join(' '); // "calabresa com adicional de omelete": e acrescimo, nao outra marmita
-    if (h.kind === 'dish' && /(?:^| )(adicional|adicionais|acrescimo|porcao extra)( de| do| da)?$/.test(bf)) { out.extra = 'adicional de ' + ctx.dishes.find((d) => d.slug === h.id).name; return; }
+    if (h.kind === 'dish' && /(?:^| )(adicional|adicionais|acrescimo|porcao extra)( de| do| da)?$/.test(bf)) { out.extras.push({ k: ctx.dishes.find((d) => d.slug === h.id).name, q: 1, prato: true }); return; }
     let q = qtyFor(tokens, h.pos); const mode = md[h.pos];
     if (mode === 'rem') { out.removed[h.id] = q || 0; return; }
     if (mode === 'from') { out.swapFrom.push({ id: h.id, qty: q || 0, kind: h.kind }); return; }
@@ -140,10 +180,7 @@ function parse(text, ctx) {
     if (out.swapFrom.length ? f : Object.keys(out.items).length + Object.keys(out.drinks).length === 1) { delete box[h.id]; out.swapTo = { id: h.id, kind: h.kind, qty: f ? f.qty : 0, any: !f }; }
   }
   if (spread) out.said = said;
-  const ob = n.match(/\bsem (?!troco|taxa|pressa|problema|entrega|suco|nada|querer|demora|internet|dinheiro|pix|duvida)(?:o |a )?[a-z]{3,}(?: (?:e|nem) (?:sem )?(?!troco|pix|\d)[a-z]{4,}(?= |$))?/g);
-  if (ob) out.obs = ob.join(', ');
-  const soG = n.match(/\b(?:so|somente|apenas) (?:com |o |a )?(macarrao|arroz|feijao|farofa|mistura)\b/); if (soG) out.obs = 'só ' + soG[1].replace('macarrao', 'macarrão').replace('feijao', 'feijão') + (out.obs ? ', ' + out.obs : '');
-  if (out.extra) out.obs = (out.obs ? out.obs + ', ' : '') + out.extra;
+  out.obs = O.obs.join(', '); out.extras = out.extras.concat(O.ext); if (O.duv && O.duv.length) out.extraQ = O.duv; if (O.semExt) out.semExt = true;
   // "suco" sem sabor
   const sucoIdx = tokens.findIndex((t) => t === 'suco' || t === 'sucos' || t === 'jugo' || t === 'jugos');
   const drinkOp = merged.some((h) => h.kind === 'drink'), noJuice = sucoIdx >= 0 && (md[sucoIdx] === 'rem' || tokens[sucoIdx - 1] === 'sem');
@@ -181,7 +218,7 @@ function parse(text, ctx) {
   out.yes = emoji || (tokens.length > 0 && tokens.length <= 9 && tokens.some((t) => YES.has(t)) && tokens.every((t) => YES.has(t) || FILL.has(t)));
   out.saidYes = out.yes || YES.has(tokens[0]);
   out.more = /\b(mais|tambem|adiciona|acrescenta|inclui|outro|outra|coloca|bota|poe|otro|otra|tambien|agrega)\b/.test(n);
-  out.only = /\b(so|somente|apenas|solo)\b/.test(n) && !/\bso isso\b/.test(n) && !soG;
+  out.only = /\b(so|somente|apenas|solo)\b/.test(n) && !/\bso isso\b/.test(n) && !/\b(?:so|somente|apenas) (?:com )?(?:o |a )?(macarrao|arroz|feijao|farofa|mistura)\b/.test(n);
   // "vai ser tudo frango": todas as marmitas sao desse prato
   { const ks = Object.keys(out.items); if (ks.length === 1 && bare.length && /\b(tudo|todas|todos)\b/.test(n) && !/\btudo (bem|bom|certo|joia|em paz)\b/.test(n)) { out.all = ks[0]; if (said) out.said = said; } }
   out.hold = /\b(espera|espere|pera|perai|calma|um momento|um minuto|um minutinho|1 minuto|ja volto|ja te (?:falo|digo|respondo)|vou ver|vou perguntar|deixa eu ver|ainda nao|nao terminei|to vendo|estou vendo|momentinho|pensando|un momento)\b/.test(n);
@@ -227,4 +264,4 @@ function apply(cart, p) {
   else Object.entries(p.items).forEach(([k, v]) => put(I, k, v));
   Object.entries(p.drinks).forEach(([k, v]) => { if (k !== '__any') put(D, k, v); });
 }
-module.exports = { parse, norm, apply };
+module.exports = { parse, norm, apply, precoExtras };

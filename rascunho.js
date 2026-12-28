@@ -7,7 +7,7 @@ var sum = function (o) { return Object.keys(o).reduce(function (a, k) { return a
 function build(msgs, ctx, since) {
   var P = require('./parser'), start = 0, dia = new Date(); dia.setHours(0, 0, 0, 0); var limit = Math.max(Date.now() - 12 * 3600e3, dia.getTime());
   msgs.forEach(function (m, i) { if ((m.meta && (m.meta.order || m.meta.skip)) || (since && new Date(m.at) <= new Date(since))) start = i + 1; });
-  var f = { dishes: {}, drinks: {}, delivery: null, address: '', name: '', pay: null, change: null, obs: '', warn: [], first: 0, mark: 0, markAt: '', lastAt: '' }, loose = '', menu = {}, ask = '', amb = false, pr = 0;
+  var f = { dishes: {}, drinks: {}, delivery: null, address: '', name: '', pay: null, change: null, obs: '', ext: {}, warn: [], first: 0, mark: 0, markAt: '', lastAt: '' }, loose = '', menu = {}, ask = '', amb = false, pr = 0;
   msgs.slice(start).forEach(function (m) {
     if (m.dir !== 'note') f.lastAt = m.at;
     if (m.dir === 'human') { // a equipe mandou a chave Pix e o total ("12"): o pedido esta combinado
@@ -17,7 +17,7 @@ function build(msgs, ctx, since) {
       else if (hv && +hv[1] >= 10) { f.total = +hv[1] * 100 + +(hv[2] || 0); f.mark = m.id; f.markAt = m.at; f.ok = false; }
       return;
     } // depois da equipe, numero solto nao e mais opcao do robo
-    if (m.dir === 'bot') { menu = {}; ask = String(m.text || ''); if (/está fechado|não está atendendo|estamos cerrados/i.test(ask)) { f.dishes = {}; f.drinks = {}; f.un = f.any = f.said = 0; f.obs = ''; f.warn = []; } // loja fechada: aquele pedido nao valeu
+    if (m.dir === 'bot') { menu = {}; ask = String(m.text || ''); if (/está fechado|não está atendendo|estamos cerrados/i.test(ask)) { f.dishes = {}; f.drinks = {}; f.un = f.any = f.said = 0; f.obs = ''; f.ext = {}; f.warn = []; } // loja fechada: aquele pedido nao valeu
       ask.replace(/^\*?(\d)\*? - (.+)$/gm, function (_, n, t) { menu[n] = t; }); return; } // opcoes 1, 2, 3 que o robo ofereceu
     if (m.dir !== 'in' || new Date(m.at).getTime() < limit) return;
     if (!f.first) f.first = m.id; f.ok = true; // o cliente falou depois do total
@@ -37,6 +37,8 @@ function build(msgs, ctx, since) {
       var k0 = Object.keys(p.items); if (f.un > 1 && !p.said && !sum(f.dishes) && k0.length) { if (k0.length === 1 && p.solto && p.solto[k0[0]]) p.all = k0[0]; else if (sum(p.items) < f.un) f.said = f.un; }
       if (p.all && f.un && !p.said) p.said = f.un; cart.said = f.said; P.apply(cart, p); if (p.all) p.said = f.said = 0; if (any) f.any = any; if (p.removed.__suco === 0) f.any = 0;
       if (p.said) f.said = p.said;
+      if (p.semExt) { f.ext = {}; f.obs = f.obs.split(', ').filter(function (x) { return !/adicional/.test(x); }).join(', '); }
+      if (p.extras.length && !p.question) { var xe = P.precoExtras(p, ctx.extras); Object.keys(xe.tem).forEach(function (k) { f.ext[k] = (f.ext[k] || 0) + xe.tem[k]; }); if (xe.falta) p.obs = (p.obs ? p.obs + ', ' : '') + xe.falta; }
       if (p.obs && f.obs.indexOf(p.obs) < 0) f.obs += (f.obs ? ', ' : '') + p.obs;
       p.ambiguous.forEach(function (a) { amb = true; f.warn.push('“' + a.word + '” pode ser mais de um prato.'); });
       if (p.unassigned && !sum(f.dishes)) f.un = p.unassigned;
@@ -61,6 +63,7 @@ function build(msgs, ctx, since) {
   f.deal = (f.count || !start) && !!(f.total || (f.key && (f.count || f.audio)) || (f.proof && f.team && (f.count || (f.audio && !since))) || (f.team && f.count && f.pay));
   if (f.total && f.count) { // o total que a equipe falou diz quanto e a entrega
     ctx.dishes.forEach(function (d) { pr += (f.dishes[d.slug] || 0) * d.price_cents; }); var nd = sum(f.drinks), d0 = ctx.drinks[0]; if (nd) pr += Math.floor(nd / 2) * ((d0 && d0.pair_price_cents) || 500) + (nd % 2) * ((d0 && d0.price_cents) || 300);
+    (ctx.extras || []).forEach(function (x) { pr += (f.ext[x.slug] || 0) * x.price_cents; });
     var fee = f.total - pr;
     if (fee > 0 && fee <= 500 && f.delivery !== false) { f.fee = fee; if (/adicional/.test(f.obs)) { f.fee = null; f.warn.push('Tem adicional no pedido: confira quanto é a entrega.'); } }
     else if (fee) f.warn.push('A equipe falou R$ ' + (f.total / 100).toFixed(2).replace('.', ',') + ', mas os itens dão R$ ' + (pr / 100).toFixed(2).replace('.', ',') + '. Confira.');
@@ -83,13 +86,14 @@ function build(msgs, ctx, since) {
 }
 function summary(f, ctx) {
   var l = []; ctx.dishes.forEach(function (d) { if (f.dishes[d.slug]) l.push(f.dishes[d.slug] + 'x ' + d.name); }); ctx.drinks.forEach(function (d) { if (f.drinks[d.slug]) l.push(f.drinks[d.slug] + 'x ' + d.name); });
+  (ctx.extras || []).forEach(function (x) { if (f.ext && f.ext[x.slug]) l.push(f.ext[x.slug] + 'x ' + x.name); }); if (f.obs) l.push('Obs: ' + f.obs);
   if (f.delivery === true) l.push('Entrega' + (f.address ? ': ' + f.address : ' (falta o endereço)')); if (f.delivery === false) l.push('Retirada'); if (f.pay) l.push(f.pay === 'pix' ? 'Pix' : 'Dinheiro' + (f.change ? ', troco para R$ ' + f.change / 100 : ''));
   return l.join(' · ');
 }
 // pedido no formato do sistema. A chave e a mesma em qualquer tela e no robo: o mesmo combinado nunca vira dois pedidos
 function order(f, phone, name) {
   var it = []; Object.keys(f.dishes).forEach(function (k) { it.push({ kind: 'dish', id: k, qty: f.dishes[k] }); }); Object.keys(f.drinks).forEach(function (k) { it.push({ kind: 'drink', id: k, qty: f.drinks[k] }); });
-  return { client_key: key(f, phone), channel: 'whatsapp', is_delivery: !!f.delivery, address: f.delivery ? f.address : '', delivery_fee_cents: f.delivery ? f.fee : null, phone: phone, name: name || f.name || '', pay_method: f.pay, cash_change_for_cents: f.pay === 'dinheiro' && f.change ? f.change : null, items: it, notes: [f.obs, f.delivery && f.addrOld ? 'Endereço do cadastro: confirme' : ''].filter(Boolean).join('. ') };
+  return { client_key: key(f, phone), channel: 'whatsapp', is_delivery: !!f.delivery, address: f.delivery ? f.address : '', delivery_fee_cents: f.delivery ? f.fee : null, phone: phone, name: name || f.name || '', pay_method: f.pay, cash_change_for_cents: f.pay === 'dinheiro' && f.change ? f.change : null, items: it, extras: Object.keys(f.ext || {}).map(function (k) { return { id: k, qty: f.ext[k] }; }), notes: [f.obs, f.delivery && f.addrOld ? 'Endereço do cadastro: confirme' : ''].filter(Boolean).join('. ') };
 }
 function key(f, phone) { return 'cv-' + phone + '-' + f.first; }
 module.exports = { build, summary, order, key };

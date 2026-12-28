@@ -10,7 +10,7 @@ module.exports = [
     ['Entrega e dinheiro com troco', ['1 omelete', '3', '1', 'Rua das Flores 120, Vila dos Andrades', '2', '50', '1'], { pedidos: 1, itens: { omelete: 1 }, paga: 'dinheiro' }],
     ['Dinheiro sem troco', ['1 omelete', '3', '2', '2', '1', '1'], { pedidos: 1, itens: { omelete: 1 }, paga: 'dinheiro' }],
     ['Não está correto: escreve o que mudar', [F, '2', 'troca 1 frango por omelete', '1'], { pedidos: 1, itens: { 'frango-ao-molho': 1, omelete: 1 } }],
-    ['Digita um número que não existe', [F, '7'], { pedidos: 0, diz: /um destes números.*Posso mandar pra cozinha/s }],
+    ['Digita um número que não existe', [F, '7'], { pedidos: 0, diz: /só com o número.*Posso mandar pra cozinha/s }],
     ['Escreve em vez de digitar', ['1 omelete', 'vou retirar', 'no pix', 'pode mandar'], { pedidos: 1, itens: { omelete: 1 } }],
     ['Manda 1 depois de outro assunto: confere de novo', [F, 'espera, vou ver com o pessoal', '1'], { pedidos: 0, diz: /Posso mandar pra cozinha/ }],
     ['Digita "1 - sim"', [F, '1 - sim'], { pedidos: 1, itens: F2 }],
@@ -20,7 +20,7 @@ module.exports = [
     ['Pedido repetido, pelo menu', [F, '1', F, '1'], { pedidos: 1, itens: F2, diz: /Fica só/ }]
   ]],
   ['Pediu na sequência', [
-    ['Lembrou do suco logo depois', [F, 'sim', 'ah, mais um suco de manga', 'sim', { aprova: true }], { pedidos: 1, itens: { ...F2, manga: 1 }, diz: /cozinha aprovou.*#11\* atualizado/s }],
+    ['Lembrou do suco logo depois', [F, 'sim', 'ah, mais um suco de manga', 'sim', { aprova: true }], { pedidos: 1, itens: { ...F2, manga: 1 }, diz: /Deu certo.*#11/s }],
     ['Esqueceu de dizer o sabor', [F, 'sim', 'esqueci o suco, coloca um', 'goiaba', 'sim', { aprova: true }], { pedidos: 1, itens: { ...F2, goiaba: 1 } }],
     ['Mais uma marmita', [F, 'sim', { espera: 5 }, 'me vê mais um omelete', 'sim', { aprova: true }], { pedidos: 1, itens: { ...F2, omelete: 1 } }],
     ['Mais uma igual', [F, 'sim', 'mais 1 frango', 'sim', { aprova: true }], { pedidos: 1, itens: { 'frango-ao-molho': 3 } }],
@@ -30,7 +30,7 @@ module.exports = [
     ['Meia hora depois, mas ainda não saiu', [F, '1', { espera: 30 }, 'mais 1 omelete', '1', { aprova: true }], { pedidos: 1, itens: { ...F2, omelete: 1 } }]
   ]],
   ['A cozinha decide', [
-    ['Nada muda antes de aprovar', [F, '1', 'mais 1 omelete', '1'], { pedidos: 1, itens: F2, diz: /Pedi essa mudança para a cozinha/ }],
+    ['Nada muda antes de aprovar', [F, '1', 'mais 1 omelete', '1'], { pedidos: 1, itens: F2, diz: /ver com a cozinha se ainda dá pra mudar/ }],
     ['A cozinha não aprova', [F, '1', 'troca o frango por omelete', '1', { aprova: false }], { pedidos: 1, itens: F2, diz: /segue como estava/ }],
     ['Pede duas mudanças antes da resposta: vai tudo junto', [F, '1', 'mais 1 omelete', '1', 'e um suco de manga', '1', { aprova: true }], { pedidos: 1, itens: { ...F2, omelete: 1, manga: 1 } }],
     ['Desiste antes da resposta', [F, '1', 'mais 1 omelete', '1', 'não, deixa'], { pedidos: 1, itens: F2, diz: /fica como estava/ }],
@@ -62,7 +62,7 @@ module.exports = [
     ['Muda para dinheiro', [F, 'sim', 'vou pagar em dinheiro', 'troco pra 50', 'sim', { aprova: true }], { pedidos: 1, itens: F2, paga: 'dinheiro' }],
     ['Quer mudar 2 horas depois', [F, 'sim', { espera: 120 }, 'troca o frango por omelete'], { pedidos: 1, itens: F2, equipe: /MUDAR o pedido #11/ }],
     ['Cancela depois de confirmar', [F, 'sim', 'cancela o pedido', { aprova: true }], { pedidos: 1, diz: /foi cancelado/ }],
-    ['Cancela, mas a cozinha já está fazendo', [F, 'sim', 'cancela o pedido', { aprova: false }], { pedidos: 1, itens: F2, diz: /não conseguiu cancelar/ }],
+    ['Cancela, mas a cozinha já está fazendo', [F, 'sim', 'cancela o pedido', { aprova: false }], { pedidos: 1, itens: F2, diz: /Não deu pra cancelar/ }],
     ['Cancela e já tinha pago', [F, 'sim', { pago: true }, 'cancela o pedido'], { pedidos: 1, equipe: /CANCELAR/ }],
     ['Já pagou e pede mais um item', [F, 'sim', { pago: true }, 'mais 1 omelete', 'sim', { aprova: true }], { pedidos: 1, itens: { ...F2, omelete: 1 }, diz: /Falta pagar \*R\$ 10/ }],
     ['Já pagou e quer tirar um item', [F, 'sim', { pago: true }, 'tira 1 frango'], { pedidos: 1, itens: F2, equipe: /PAGO/ }]
@@ -102,7 +102,7 @@ module.exports = [
     ['Diz sim para o suco sem o sabor', ['2 frango', 'quero sim', 'goiaba', 'retirar', 'pix', 'sim'], { pedidos: 1, itens: { ...F2, goiaba: 1 } }],
     ['Pede dois sucos na oferta', ['2 frango', '2 de manga', 'retirar', 'pix', 'sim'], { pedidos: 1, itens: { ...F2, manga: 2 } }],
     ['Não responde do suco e já manda o endereço', ['2 frango', 'entrega na Rua Bela 45', 'pix', 'sim'], { pedidos: 1, itens: F2, onde: 'Rua Bela 45' }],
-    ['Já avisa que é sem suco', ['2 frango sem suco'], { pedidos: 0, diz: /^Entrega ou retirada/, nao: /suco/ }],
+    ['Já avisa que é sem suco', ['2 frango sem suco'], { pedidos: 0, diz: /^A gente entrega ou você vem buscar/, nao: /suco/ }],
     ['Só isso mesmo', ['2 frango', 'só isso', 'retirar', 'pix', 'sim'], { pedidos: 1, itens: F2 }],
     ['Acrescenta marmita na hora do suco', ['2 frango', 'mais 1 omelete', 'sem suco', 'retirar', 'pix', 'sim'], { pedidos: 1, itens: { ...F2, omelete: 1 } }],
     ['Total antes do troco', ['2 frango', 'não', 'retirar', 'dinheiro'], { pedidos: 0, diz: /Fica \*R\$ 20\*.*troco/s }],
@@ -117,7 +117,7 @@ module.exports = [
     ['Mesmo endereço de sempre', ['1 frango, entrega no mesmo endereço, pix', 'sim'], { pedidos: 1, onde: 'Rua Antiga 7' }],
     ['Manda a localização', ['1 frango, entrega, pix', { localizacao: true }], { pedidos: 0, diz: /rua, número/ }],
     ['Quer pagar no cartão', ['1 frango no cartão, retirar'], { pedidos: 0, diz: /Pix\* ou \*dinheiro.*Como você vai receber|Aqui a gente.*suco também/s }],
-    ['Troco menor que o total', ['3 frango, retirar, dinheiro, troco pra 20'], { pedidos: 0, diz: /troco que você pediu é para R\$ 20/ }],
+    ['Troco menor que o total', ['3 frango, retirar, dinheiro, troco pra 20'], { pedidos: 0, diz: /R\$ 20 não dá/ }],
     ['Viu o resumo, mandou o Pix e agradeceu', ['1 toscana', 'sem suco', 'vou buscar', 'pix', { foto: true }, 'Obrigado'], { pedidos: 1 }],
     ['So agradeceu, sem pagar: nao fecha', ['1 toscana', 'sem suco', 'vou buscar', 'pix', 'Obrigado'], { pedidos: 0 }],
     ['Manda o comprovante depois do pedido', [F, 'sim', { foto: true }], { pedidos: 1, diz: /Pix do pedido \*#11/ }],
@@ -134,7 +134,7 @@ module.exports = [
     ['Pedido para amanhã', ['quero 2 frango para amanhã'], { pedidos: 0, equipe: /OUTRO DIA/ }],
     ['Pede fiado ou desconto', ['2 frango, posso pagar depois?'], { pedidos: 0, equipe: /especial/ }],
     ['Pedido grande', ['15 frango, retirar, pix'], { pedidos: 0, equipe: /grande/i }],
-    ['Manda um áudio', [{ audio: true }], { pedidos: 0, diz: /Eu sou um robô.*escrever/s }],
+    ['Manda um áudio', [{ audio: true }], { pedidos: 0, diz: /Sou um robô.*escrever/s }],
     ['Áudio no meio do pedido', ['2 frango', { audio: true }, '3', '2', '1', '1'], { pedidos: 1, itens: F2 }],
     ['Insiste no áudio', [{ audio: true }, { audio: true }], { pedidos: 0, equipe: /áudio/ }],
     ['Pede uma pessoa pelo menu', ['oi', '0'], { pedidos: 0, equipe: /atendente/ }],

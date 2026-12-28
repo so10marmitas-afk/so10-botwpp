@@ -34,7 +34,7 @@ function rig(on = true) {
   x = rig(); x.blocked.add('11911112222'); await x.msg(J, '1 omelete'); await wait(60); ok(x.sent.length === 0 && x.logs.length === 1, 'cliente na lista: nao responde, mas aparece');
   x = rig(); await x.msg(J, '1 omelete', { ago: 3600e3 }); await wait(60); ok(x.sent.length === 0 && x.logs.length === 1, 'mensagem de quando estava desligado: so registra');
   x = rig(); await x.msg('123@g.us', 'oi'); await x.msg(J, '', { message: { reactionMessage: {} } }); await x.msg(J, '', { message: null }); ok(x.logs.length === 0 && x.stat.ilegiveis === 1, 'ignora grupo e reacao, conta ilegivel');
-  x = rig(); await x.msg(J, '', { message: { imageMessage: {} } }); await wait(60); ok(/comprovante/.test(x.sent[0][1]), 'foto = comprovante');
+  x = rig(); await x.msg(J, '', { message: { imageMessage: {} } }); await wait(60); ok(/conferir o Pix/.test(x.sent[0][1]), 'foto = comprovante');
   x = rig(); x.closed = true; await x.msg(J, 'oi'); await wait(60); await x.msg(J, 'ta ai?'); await wait(60); ok(x.sent.length === 1 && /10h30/.test(x.sent[0][1]), 'fechado: avisa uma vez so');
   x = rig(); await x.msg(J, '1 omelete para entrega'); await wait(60); const y = rig(); y.bot.restore(x.bot.dump()); await y.msg(J, 'Rua Verso 100, Vila dos Andrades'); await wait(60); ok(/1x Omelete.*suco também/s.test(y.sent[0][1]), 'reiniciou o computador: continua o pedido');
   { // resposta escrita na tela Conversas

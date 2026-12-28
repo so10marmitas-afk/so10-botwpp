@@ -13,7 +13,7 @@ module.exports = ({ api, now = Date.now }) => {
       for (;;) { const r = await api.rest(`bot_log?at=gte.${d}T00:00:00-03:00&id=gt.${last}&order=id&limit=1000`); r.forEach((x) => { rows.push(x); last = x.id; }); if (r.length < 1000) break; }
       const by = {}; rows.forEach((x) => { (by[x.phone] = by[x.phone] || []).push(x); });
       const orders = await api.rest(`orders?day=eq.${d}&status=neq.cancelado&select=phone,total_cents,created_at,client_key&order=created_at`);
-      const ctx = { dishes: m.dishes, drinks: m.drinks, pix: String(m.pixKey || '').replace(/\D/g, '') };
+      const ctx = { dishes: m.dishes, drinks: m.drinks, extras: m.extras, pix: String(m.pixKey || '').replace(/\D/g, '') };
       for (const phone of Object.keys(by)) {
         if (!/^\d{10,11}$/.test(phone)) continue;
         const L = by[phone].slice().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id - b.id)), mine = orders.filter((o) => o.phone === phone), since = mine.length ? mine[mine.length - 1].created_at : null;

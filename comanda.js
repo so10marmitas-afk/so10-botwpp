@@ -25,7 +25,8 @@ function lines(o) {
   add(hhmm(o.created_at) + ' - ' + (CHAN[o.channel] || plain(o.channel)), { center: true });
   add(SEP);
   (o.order_items || []).forEach((i) => wrap(i.qty + 'x ' + i.name).forEach((t) => add(t, { size: 1, bold: true })));
-  const obs = require('./taxa').semNota(o.notes); if (obs) { add(''); wrap('OBS: ' + obs).forEach((t) => add(t, { bold: true })); }
+  (o.extras || []).forEach((i) => wrap('+ ' + i.qty + 'x ' + i.name).forEach((t) => add(t, { size: 1, bold: true })));
+  const obs = require('./taxa').semNota(o.notes); if (obs) { add(''); wrap('OBS: ' + obs).forEach((t) => add(t, { size: 1, bold: true })); }
   add(SEP);
   if (o.is_delivery) { add('ENTREGA', { bold: true }); wrap(o.address || 'SEM ENDERECO').forEach((t) => add(t, { size: 1, bold: true })); }
   else add('RETIRADA NO BALCAO', { bold: true });

@@ -33,7 +33,7 @@ const P = (t) => parse(t, { dishes, drinks });
   x = rig(); await x.say(B); await x.say('ok mas troca o frango por omelete'); ok(!x.orders.length, 'troca nao confirma'); await x.say('sim'); eq(x.items(), { omelete: 2 }, 'troca o frango por omelete');
   x = rig(); await x.say('2 frango e 1 suco de manga, retirar, pix'); await x.say('tira o suco'); await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 2 }, 'tira o suco');
   x = rig(); await x.say('2 frango e 1 omelete, retirar, pix'); await x.say('nao quero mais o omelete'); await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 2 }, 'nao quero mais o omelete');
-  x = rig(); await x.say('1 frango sem feijão, retirar, pix'); await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 1 }, '"sem feijao" nao vira bisteca'); ok(/sem feijao/.test(x.orders[0] && x.orders[0].p.notes), 'e vai como observacao na comanda');
+  x = rig(); await x.say('1 frango sem feijão, retirar, pix'); await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 1 }, '"sem feijao" nao vira bisteca'); ok(/sem feijão/.test(x.orders[0] && x.orders[0].p.notes), 'e vai como observacao na comanda');
   eq(P('2 marmitas, frango e omelete').items, { 'frango-ao-molho': 1, omelete: 1 }, '2 marmitas, frango e omelete = 1 de cada'); eq(P('2 marmitas de frango e 1 omelete').items, { 'frango-ao-molho': 2, omelete: 1 }, '2 marmitas de frango e 1 omelete');
   x = rig(); r = await x.say('3 marmitas, frango e omelete, retirar, pix'); ok(/falou 3/.test(r), 'falou 3 e so disse 2: pergunta', r); r = await x.say('outro frango'); ok(/Posso mandar/.test(r), 'completou'); await x.say('sim'); eq(x.items(), { 'frango-ao-molho': 2, omelete: 1 }, 'fecha 3');
   // nao terminou

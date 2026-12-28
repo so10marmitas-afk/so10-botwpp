@@ -59,7 +59,7 @@ r = P('Meu nome é João, 1 omelete'); eq([r.name,r.items],['João',{omelete:1}]
   x=await es('necesito hablar con una persona'); eq(/persona/.test(x.replies[0]),true,'ES: chama atendente');
   console.log('\n--- Pix primeiro, pedido depois');
   now+=3*3600e3; const px=async(t,k)=>{const r=await bot.onMessage({phone:'11955554444',name:'Joao',text:t,kind:k||'text'});console.log('  >',k||t,'\n  <',(r.replies[0]||'(silencio)').replace(/\n/g,' | ').slice(0,200));return r;};
-  x=await px('',  'image'); eq(/comprovante/.test(x.replies[0]),true,'Pix: imagem vira comprovante e pede o pedido');
+  x=await px('',  'image'); eq(/conferir o Pix/.test(x.replies[0]),true,'Pix: imagem vira comprovante e pede o pedido');
   x=await px('quero 2 frango assado e 1 suco de manga, retirada'); eq(/💰 Pix/.test(x.replies[0]),true,'Pix: pedido ja entra como Pix, sem perguntar');
   x=await px('sim'); eq(/na cozinha/.test(x.replies[0]) && !/Chave Pix/.test(x.replies[0]),true,'Pix: confirma sem pedir pagamento de novo');
   x=await px('ja paguei o pix'); eq(/conferir o Pix/.test(x.replies[0]),true,'Pix: texto "ja paguei" tambem pede o pedido');
