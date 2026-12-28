@@ -291,7 +291,7 @@ function makeBot(deps) {
       }
     }
     if (!m.open) { // fechado: responde as duvidas; o aviso de fechado so repete se a pessoa perguntar ou pedir de novo
-      const buy = p.hasOrderData || p.unassigned || /\b(quero|queria|gostaria|pedir|me ve|marmita|marmitex)\b/.test(nt), wants = buy || p.question || /\?/.test(text);
+      const buy = p.hasOrderData || p.unassigned || /\b(quero|queria|querer|gostaria|pedir|me ve|marmita|marmitex)\b/.test(nt), wants = buy || p.question || /\?/.test(text);
       const last = buy ? s.closedBuy : s.closedAt; if (last && now - last < (wants ? 2 * 60e3 : 6 * 3600e3)) return { replies: [] };
       s.closedAt = now; if (buy) s.closedBuy = now;
       return { replies: [closedText(m, s) + (buy ? L(s, '\nMe chama nesse dia que eu anoto o seu pedido.', '\nEscríbeme ese día y anoto tu pedido.') : '')] };
