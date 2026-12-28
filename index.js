@@ -22,13 +22,13 @@ const bot = makeBot({ get observe() { return !active(); }, now: Date.now, menu: 
 try { bot.restore(fs.readFileSync(file('conversas.json'), 'utf8')); } catch (e) {}
 
 let B = null; // biblioteca do WhatsApp
-async function send(jid, text, mine, staff) { // staff: a equipe escreveu na tela, vale mesmo com o robo so observando
+async function send(jid, text, mine, staff, img) { // staff: a equipe escreveu na tela, vale mesmo com o robo so observando
   if (!ready || (!active() && !staff)) throw new Error('WhatsApp desligado');
   const messageId = B.generateMessageIDV2(sock.user && sock.user.id); if (mine) mine.add(messageId); // marca ANTES de enviar, para o robo nao se confundir com a equipe
   await sock.sendPresenceUpdate('composing', jid).catch(() => {}); await sleep(staff ? 400 : 900 + Math.random() * 1300);
-  await sock.sendMessage(jid, { text }, { messageId }); await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+  await sock.sendMessage(jid, img ? { image: Buffer.from(img.jpg, 'base64'), caption: text, mimetype: 'image/jpeg', jpegThumbnail: img.mini || '', ...(img.w && img.h ? { width: img.w, height: img.h } : {}) } : { text }, { messageId }); await sock.sendPresenceUpdate('paused', jid).catch(() => {});
 }
-const divulga = require('./divulga')({ ler: () => readJ('clientes.json', null), gravar: (d) => writeJ('clientes.json', d), pronto: () => ready, texto: (m) => textOf(B.normalizeMessageContent(m.message) || {}), bloqueado: (f) => api.isBlocked(f), enviar: (jid, t) => send(jid, t, H.mine, true) });
+const divulga = require('./divulga')({ ler: () => readJ('clientes.json', null), gravar: (d) => writeJ('clientes.json', d), pronto: () => ready, texto: (m) => textOf(B.normalizeMessageContent(m.message) || {}), bloqueado: (f) => api.isBlocked(f), enviar: (jid, t, img) => send(jid, t, H.mine, true, img) });
 setInterval(() => divulga.passo().catch((e) => console.error('divulgacao', e.message)), 3000);
 const H = makeHandler({
   divulga,

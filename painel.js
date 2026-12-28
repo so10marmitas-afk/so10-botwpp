@@ -26,7 +26,7 @@ $('sel').onchange=e=>post('/impressora',{nome:e.target.value}).then(go);go();set
 function start(ctx, onReady) {
   const { stat } = ctx; let last = null, svg = '';
   const srv = http.createServer(async (q, r) => {
-    const out = (c, t, type = 'text/plain') => { r.writeHead(c, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' }); r.end(t); };
+    const out = (c, t, type = 'text/plain') => { r.writeHead(c, { 'Content-Type': type + (/^image/.test(type) ? '' : '; charset=utf-8'), 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' }); r.end(t); };
     if (!/^(127\.0\.0\.1|localhost):\d+$/.test(q.headers.host || '')) return out(403, 'negado');
     try {
       if (q.method === 'GET' && q.url === '/') return out(200, PAGE, 'text/html');
@@ -36,10 +36,12 @@ function start(ctx, onReady) {
       }
       if (q.method === 'GET' && q.url === '/divulgar') return out(200, require('./divulga').PAGINA, 'text/html');
       if (q.method === 'GET' && q.url === '/divulga/estado') return out(200, JSON.stringify(ctx.divulga.estado()), 'application/json');
+      if (q.method === 'GET' && q.url.startsWith('/divulga/imagem')) { const i = ctx.divulga.imagem(); return i ? out(200, Buffer.from(i.jpg, 'base64'), 'image/jpeg') : out(404, 'sem imagem'); }
       if (q.method === 'GET' && q.url === '/divulga/textos') return out(200, JSON.stringify(await ctx.textos()), 'application/json');
       if (q.method === 'POST' && q.headers['x-so10'] === '1') {
-        let b = ''; for await (const c of q) { b += c; if (b.length > 30000) return out(413, 'grande demais'); } b = JSON.parse(b || '{}');
+        let b = ''; for await (const c of q) { b += c; if (b.length > (q.url === '/divulga/imagem' ? 3e6 : 30000)) return out(413, 'grande demais'); } b = JSON.parse(b || '{}');
         if (q.url === '/divulga/comecar') return out(200, String(ctx.divulga.comecar(b)));
+        if (q.url === '/divulga/imagem') { ctx.divulga.poeImagem(b); return out(200, 'ok'); }
         if (q.url === '/divulga/parar') { ctx.divulga.parar(); return out(200, 'ok'); }
         if (q.url === '/divulga/nunca') { ctx.divulga.nunca(String(b.k || '')); return out(200, 'ok'); }
         if (q.url === '/divulga/buscar') { await ctx.buscar(); return out(200, 'ok'); }
