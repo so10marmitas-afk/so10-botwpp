@@ -118,6 +118,8 @@ module.exports = [
     ['Manda a localização', ['1 frango, entrega, pix', { localizacao: true }], { pedidos: 0, diz: /rua, número/ }],
     ['Quer pagar no cartão', ['1 frango no cartão, retirar'], { pedidos: 0, diz: /Pix\* ou \*dinheiro.*Como você vai receber|Aqui a gente.*suco também/s }],
     ['Troco menor que o total', ['3 frango, retirar, dinheiro, troco pra 20'], { pedidos: 0, diz: /troco que você pediu é para R\$ 20/ }],
+    ['Viu o resumo, mandou o Pix e agradeceu', ['1 toscana', 'sem suco', 'vou buscar', 'pix', { foto: true }, 'Obrigado'], { pedidos: 1 }],
+    ['So agradeceu, sem pagar: nao fecha', ['1 toscana', 'sem suco', 'vou buscar', 'pix', 'Obrigado'], { pedidos: 0 }],
     ['Manda o comprovante depois do pedido', [F, 'sim', { foto: true }], { pedidos: 1, diz: /Pix do pedido \*#11/ }],
     ['Marca um horário', ['1 frango para 12h30, retirar, pix', 'sim'], { pedidos: 1, itens: { 'frango-ao-molho': 1 }, obs: /para 12h30/ }]
   ]],

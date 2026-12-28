@@ -45,7 +45,7 @@ r = P('Meu nome é João, 1 omelete'); eq([r.name,r.items],['João',{omelete:1}]
   now+=3*3600e3; x=await say('oi'); eq(x.replies.length>0,true,'volta depois de 2h');
   x=await say('quero falar com uma pessoa'); eq(x.handoff,'Cliente pediu atendente','pedido de atendente');
   now+=3*3600e3; console.log('\n--- pedido grande'); x=await say('15 frango assado entrega Rua A 10 pix'); eq(/grande/i.test(x.replies[0]),true,'15+ vai para humano');
-  now+=3*3600e3; console.log('\n--- incompreensível'); x=await say('asdf qwer'); x=await say('zzz yyy'); x=await say('www kkk'); eq(x.handoff!=null,true,'3 falhas → humano');
+  now+=3*3600e3; console.log('\n--- incompreensível'); x=await say('asdf qwer'); x=await say('zzz yyy'); x=await say('www vvv'); eq(x.handoff!=null,true,'3 falhas → humano');
   now+=3*3600e3; x=await say('cadê meu pedido'); eq(/#7/.test(x.replies[0]),true,'status do pedido');
   now+=3*3600e3; await bot.onMessage({phone:'11999990000',fromMe:true}); x=await say('oi'); eq(x.replies.length,0,'humano respondeu → bot cala');
   console.log('\n--- conversa em espanhol');

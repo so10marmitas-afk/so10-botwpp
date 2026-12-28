@@ -157,8 +157,8 @@ function makeBot(deps) {
       const a = text.trim().match(/^(?:(?:[eé]|eh|ali|aqui|moro|fica|estou|to|t[oô]|pra|para|perto)\s+)*(?:na|no)\s+([a-zà-ú]{3,}[\s\S]{2,120})$/i) || text.trim().match(/^([a-zà-ú]{4,}(?:\s+[a-zà-ú.]{2,})+[\s,]+(?:n[ºo°.]*\s*)?\d{1,5}\b[\s\S]{0,60})$/i);
       if (a) { d.delivery = true; s.pending = 'address'; text = a[1]; }
     }
-    if (s.pending === 'address' && !p.address && text.trim().length >= (s.addrTry ? 1 : 5) && !p.yes && !p.no && !p.hasOrderData && !p.edits && !p.obs && !p.pay && !/\?\s*$/.test(text)) { const t = text.trim().replace(/\s*\n\s*/g, ', '); if (/\d|s\/n|sem numero/i.test(t) || s.addrTry) { p.address = (s.addrTry && s.addrTry !== true ? s.addrTry + ', ' : '') + t; s.addrTry = false; } else s.addrTry = t; }
-    else if (d.address && !p.address && !p.hasOrderData && /\b(ap|apto|apartamento|bloco|casa|portao|fundos|referencia|perto|em frente|ao lado|numero|complemento)\b/i.test(text)) d.address = (d.address + ', ' + text.replace(/^\s*(sim|ok|isso|certo)[\s,.!]*/i, '').trim()).slice(0, 190);
+    if (s.pending === 'address' && !p.address && text.trim().length >= (s.addrTry ? 1 : 5) && !p.yes && !p.no && !p.hasOrderData && !p.edits && !p.obs && !p.pay && !/\?\s*$/.test(text) && !/\b(marmitas?|marmitex|manda so|so isso)\b/i.test(nt0(text))) { const t = text.trim().replace(/[\s,]*\bpor favor\b[.!]*/ig, '').replace(/\s*\n\s*/g, ', '); if (/\d|s\/n|sem numero/i.test(t) || s.addrTry) { p.address = (s.addrTry && s.addrTry !== true ? s.addrTry + ', ' : '') + t; s.addrTry = false; } else s.addrTry = t; }
+    else if (d.address && !p.address && !p.hasOrderData && /\b(ap|apto|apartamento|bloco|casa|portao|fundos|referencia|perto|em frente|ao lado|n[uú]mero|complemento|torre|bl|quadra|lote|andar|sala|condom[ií]nio|galp[aã]o)(?![\wà-ú])/i.test(text) && !/\?/.test(text)) d.address = (d.address + ', ' + text.replace(/^\s*(sim|ok|isso|certo)[\s,.!]*/i, '').trim()).slice(0, 190);
     if (s.pending === 'flavor') {
       const g = /goiaba|guayaba/i.test(text), mg = /manga|mango/i.test(text);
       if (g || mg) { const q = d.drinks.__any || 1; delete d.drinks.__any; if (g) d.drinks.goiaba = (d.drinks.goiaba || 0) + (mg ? 1 : q); if (mg) d.drinks.manga = (d.drinks.manga || 0) + (g ? 1 : q); p.drinks = {}; }
@@ -169,8 +169,12 @@ function makeBot(deps) {
     if (s.pending === 'pay' && !p.pay) { if (/pix/i.test(text)) p.pay = 'pix'; }
     if (s.amb.length && Object.keys(p.items).length) s.amb.shift();
     if (s.pending === 'rest' && Object.keys(p.items).length) p.more = true; // esta completando as que faltavam
-    apply(d, p); if (p.drinks.__any) d.drinks.__any = p.drinks.__any;
-    if (p.said) d.said = p.said;
+    if (d.unassigned > 1 && !p.said && !Object.keys(d.items).length) { // "5 marmitas" ... "de frango": sao as 5
+      const ks = Object.keys(p.items), n = ks.reduce((a, k) => a + p.items[k], 0); if (ks.length === 1 && p.solto && p.solto[ks[0]]) p.all = ks[0]; else if (ks.length && n < d.unassigned && !p.all) { d.said = d.unassigned; }
+    }
+    if (p.all && d.unassigned && !d.said) p.said = d.unassigned;
+    apply(d, p); if (p.all) d.said = 0; if (p.drinks.__any) d.drinks.__any = p.drinks.__any;
+    if (p.said && !p.all) d.said = p.said;
     if (p.obs && !d.obs.includes(p.obs)) d.obs = (d.obs ? d.obs + ', ' : '') + p.obs;
     if (p.unassigned) { const c = Object.values(d.items).reduce((a, b) => a + b, 0); if (c) d.said = p.more ? c + p.unassigned : Math.max(p.unassigned, 0); else d.unassigned = p.unassigned; }
     if (p.ambiguous.length && !Object.keys(p.items).length) s.amb = s.amb.concat(p.ambiguous);
@@ -195,6 +199,8 @@ function makeBot(deps) {
     if (s && (res && res.replies || []).some((r) => /\*(Hoje tem|Hoy hay):\*/.test(r))) s.menuAt = deps.now();
     return res;
   }
+  const AUTOMSG = /em breve (te |lhe |vamos |iremos |voce )?\w*(atend|retorn|respond)|deixe (seu|o seu) nome|agradece(mos)? (o |a )?(seu|sua) (contato|mensagem)|mensagem automatica|\bcomunicado\b[\s\S]*(recesso|ferias|fechad)/;
+  const PAPO = /^(?=.*\b(natal|ano novo|reveillon|churrasco|de boa|na paz|tmj|tranquilo|kk+|rsrs+|(ha){2,}\w*|meu querido)\b)(?!.*\b(marmitas?|pix|dinheiro|entrega\w*|retir\w*|rua|suco|frango|omelete|toscana|calabresa|carne|bisteca|cardapio|abre\w*|abert\w*|atende\w*|funciona\w*|quanto|horas?|fecha\w*|vai ter|troco|pedido|quero|queria|cancel\w*)\b)[a-z ]+$/;
   const nt0 = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   async function answer({ phone, name, text = '', kind = 'text', fromMe = false }, split = false) {
     const s = st(phone), now = deps.now();
@@ -240,10 +246,16 @@ function makeBot(deps) {
     if (digit > 0 && !s.opt && m.open && s.pending === 'confirm') return { replies: [ask(m, s)] };
     if (m.open && !s.edit && /\b(sem|n[aã]o quero|sin) (sucos?|jugos?)\b/i.test(text) && !Object.keys(s.d.drinks).length) { s.d.juice = 'nao'; text = text.replace(/,?\s*\b(e |mas )?(sem|n[aã]o quero|sin) (sucos?|jugos?)\b/i, '').replace(/^[\s,.;]+/, ''); if (!/[a-z0-9]/i.test(text) && has(s)) return { replies: [ask(m, s)] }; }
     if (m.open && /^juice/.test(s.pending || '') && has(s)) {
-      const x = nt0(text).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), nao = /^(nao|n|no|so isso|somente isso|so a marmita|so as marmitas|nada|nao precisa|dispenso|solo eso)( quero)?( nao)?( mesmo| so isso| obrigad[oa]| obg| brigad[oa]| valeu| gracias)*$/.test(x), sim = /^(sim|s|si|isso|pode|pode sim|pode confirmar|confirma|ok|quero|quero sim|claro|aceito|pode ser|sim quero|quero suco|sim pode|certo|correto)( por favor| obrigad[oa])?$/.test(x);
+      const x = nt0(text).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), nao = /^(nao|n|no|so isso|somente isso|so a marmita|so as marmitas|nada|nao precisa|dispenso|solo eso|fecho+|fechado|fechou|pode fechar)( quero)?( nao)?( mesmo| so isso| obrigad[oa]| obg| brigad[oa]| valeu| gracias)*$/.test(x), sim = /^(sim|s|si|isso|pode|pode sim|pode confirmar|confirma|ok|quero|quero sim|claro|aceito|pode ser|sim quero|quero suco|sim pode|certo|correto)( por favor| obrigad[oa])?$/.test(x);
       if (s.pending === 'juice2' && nao) return { replies: [ALTER(s)] };
       if (nao || (sim && s.pending === 'juice2' && !/suco|quero/.test(x))) { s.d.juice = 'nao'; s.step = 'collecting'; return { replies: [ask(m, s)] }; }
       if (sim) { s.d.drinks = { __any: 1 }; return { replies: [ask(m, s)] }; }
+    }
+    if (AUTOMSG.test(nt0(text))) return { replies: [] }; // resposta automatica de outra empresa
+    if (PAPO.test(nt0(text).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim())) return { replies: [] }; // conversa fiada: nao repete a pergunta
+    if (s.step !== 'idle' && has(s) && m.open && /^(muito )?(obrigad[oa]|obg|brigad[oa]|valeu|vlw|agradeco|gracias)( (moca|moco|amigo|amiga|querida|querido|viu))?$/.test(nt0(text).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim())) {
+      if (s.pending === 'confirm' && s.pixProof && s.d.pay === 'pix') text = 'sim'; // viu o resumo, pagou e agradeceu: fechou
+      else return { replies: [] };
     }
     text = text.replace(/\b(queria|quero|gostaria de) saber( se)?\b/gi, '').trim() || text;
     const P = split || text.startsWith('__') ? [] : partes(text);
@@ -425,7 +437,8 @@ function makeBot(deps) {
       }
     }
 
-    if (p.obs && !p.hasOrderData && s.step === 'collecting' && has(s)) pre += L(s, `Certo, _${p.obs}_. 👍\n\n`, `Listo, _${p.obs}_. 👍\n\n`);
+    { const u = Object.keys(p.solto || {}); if (p.obs && u.length === 1 && Object.keys(p.items).length === 1 && Object.keys(s.d.items).length > 1 && !p.obs.includes(':')) p.obs = m.dishes.find((x) => x.slug === u[0]) ? m.dishes.find((x) => x.slug === u[0]).name + ': ' + p.obs : p.obs; } // de qual prato e o "sem arroz"
+    if (p.obs && !p.extra && s.step !== 'idle' && !(s.step === 'confirming') && has(s) && (!p.hasOrderData || Object.keys(p.solto || {}).length)) pre += L(s, `Certo, _${p.obs}_. 👍\n\n`, `Listo, _${p.obs}_. 👍\n\n`);
     const yesBut = s.step === 'confirming' && p.saidYes && !p.yes, before = JSON.stringify(s.d);
     if (p.sameAddr && !s.d.address && deps.lastAddress) { const a = await deps.lastAddress(phone).catch(() => null); if (a) { p.address = a; p.obs = ''; } }
     if (/^juice/.test(s.pending || '') && (p.delivery !== null || p.address || p.pay)) s.d.juice = 'nao'; // seguiu em frente sem responder do suco
@@ -439,6 +452,7 @@ function makeBot(deps) {
       return { replies: [L(s, '🤖 Não entendi. ', '🤖 No entendí. ') + HOWTO(s) + '\n\n' + PERSON(s)] };
     }
     s.fails = 0;
+    if (p.extra) { await deps.handoff({ phone, name, reason: 'Pediu ' + p.extra + ': acertar o valor com o cliente', text }); pre += 'Anotei o *' + p.extra + '*. O valor dele a equipe confirma com você. 😉\n\n'; }
     if (s.step === 'confirming' || s.step === 'idle') s.step = 'collecting';
     const v = validate(m, s.d, s.edit);
     if (v && v.big) return hand('Pedido grande (15+ marmitas)', L(s, 'Pedido grande! Vou chamar alguém da equipe para combinar prazo e entrega. 🙏', '¡Pedido grande! Voy a llamar a alguien del equipo para acordar plazo y entrega. 🙏'));

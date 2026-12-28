@@ -51,5 +51,22 @@ module.exports = [
   ['aberta', ['quanto fica 2 frango com entrega na rua Voluntários 200?'], [/R\$ 20(?!\d)/, /suco também/]], ['aberta', ['vcs entregam no Tremembé? qual a taxa?'], [/na região/]], ['fechada', ['qual a taxa de entrega?'], [/R\$ 2 a R\$ 5/]], ['aberta', ['a taxa é cara'], [/./]],
   // taxa pelo mapa
   ['aberta', ['2 frango', 'Ali na Dário Ribeiro 564', 'pix'], [/R\$ 24\*, com entrega de R\$ 4/]], ['aberta', ['quanto é a entrega pra Dário Ribeiro 564?'], [/R\$ 4/]], ['aberta', ['2 frango', 'entrega', 'Dário Ribeiro 564', 'qual a taxa?'], [/R\$ 4/, /Pix ou dinheiro/]],
-  ['aberta', ['2 frango na rua Voluntários da Pátria 200', 'pix'], [/parece longe/]], ['aberta', ['2 frango na rua Inventada Demais 33', 'pix'], [/R\$ 2 a R\$ 5/]], ['fechada', ['oi', 'entrega na Dário Ribeiro 564?'], [/R\$ 4/]]
+  ['aberta', ['2 frango na rua Voluntários da Pátria 200', 'pix'], [/parece longe/]], ['aberta', ['2 frango na rua Inventada Demais 33', 'pix'], [/R\$ 2 a R\$ 5/]], ['fechada', ['oi', 'entrega na Dário Ribeiro 564?'], [/R\$ 4/]],
+  // conversas reais de 28/12
+  ['aberta', ['1 toscana\n1 omelete\n1 frango', 'e uma pergunta seria possivel no prato de toscana colocar so macarrao sem arroz?'], [/1x Toscana/, /1x Omelete/, /1x Frango/, /Toscana assada: só macarrão, sem arroz/]],
+  ['aberta', ['Um frango', 'Vai cêr 3 marmita tá', 'Vai cêr tudo frango', 'vou buscar', 'pix'], [/3x Frango/, /R\$ 30/]],
+  ['aberta', ['3 marmitas', 'tudo omelete'], [/3x Omelete/]], ['aberta', ['quero 2 marmitas, tudo frango'], [/2x Frango/]],
+  ['aberta', ['1 frango', 'tudo bem', 'vou buscar', 'pix'], [/1x Frango/]],
+  ['aberta', ['2 toscana', 'a toscana vem com arroz?'], [/arroz/]], ['aberta', ['2 toscana', 'toscana sem arroz', 'vou buscar', 'pix'], [/2x Toscana/, /sem arroz/]],
+  ['aberta', ['só toscana', 'vou buscar', 'pix'], [/1x Toscana/]], ['aberta', ['1 frango e 1 omelete', 'quero só o frango', 'vou buscar', 'pix'], [/pra cozinha\?\*\n\n1x Frango[^\n]*\n🏠/]],
+  ['aberta', ['1 toscana', 'Rua Joaquim Afonso de Souza 217', 'Torre B 41', 'pix'], [/217, Torre B 41/]],
+  ['aberta', ['1 toscana', 'Rua 4', 'Número 58', 'pix'], [/Rua 4, Número 58/]],
+  ['aberta', ['Da tempo ainda ?'], [/^Dá sim/, /14h30/, /Hoje tem/]], ['aberta', ['1 toscana', 'da tempo ainda?'], [/^Dá sim/, /suco também/]],
+  ['aberta', ['uma toscana com adicional de omelete', 'sem suco', 'vou buscar', 'pix'], [/1x Toscana assada\n📝 adicional de Omelete/, /R\$ 10(?!\d)/]],
+  ['aberta', ['1 toscana', 'Fechooo'], [/Entrega ou retirada/]], ['aberta', ['1 toscana', 'Obrigado'], [], { mudo: true }],
+  ['aberta', ['1 toscana', 'Eae como foi o Natal, só de boa?'], [], { mudo: true }], ['aberta', ['Td na paz meu querido'], [], { mudo: true }], ['aberta', ['Eu que agradeço'], [], { mudo: true }],
+  ['aberta', ['Vocês abrem no natal?'], [/./]], ['aberta', ['1 toscana', 'pro natal vai ter marmita?'], [/./]],
+  ['aberta', ['Olá , Deixe seu nome e para oque vc deseja atendimento e em breve te atenderemos 🤝'], [], { mudo: true }],
+  ['aberta', ['1 toscana', 'entrega', 'Aqui na pinguim por favor', 'Manda só a marmita então'], [/número/]],
+  ['aberta', ['5 marmitas', 'De frango', 'O posso vir a pegar', 'Vai ser pix'], [/5x Frango/, /R\$ 50/]], ['aberta', ['5 marmitas', 'frango e omelete'], [/5 marmitas, mas só anotei 2/]], ['aberta', ['3 marmitas', '2 frango e 1 omelete'], [/2x Frango/, /1x Omelete/, /suco também/]], ['aberta', ['3 marmitas', '1 frango'], [/3 marmitas, mas só anotei 1/]]
 ];

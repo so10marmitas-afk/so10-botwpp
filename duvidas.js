@@ -44,7 +44,7 @@ function duvida(text, c) {
   if (!p.address && c.pending !== 'address' && has('equipe')) return { team: 'Assunto para a equipe: ' + text.slice(0, 120), stop: true };
   const move = p.edits || p.newAddr || p.pay || p.change !== undefined || p.delivery !== null || p.address || p.obs;
   if (!p.hasOrderData && !p.edits && (/ (taxas?|frete) /.test(x) || / (quanto|valor|preco|qual)( [a-z]+){0,4} (entregas?|entregar|delivery) /.test(x)) && (q || / (qual|quanto|valor|vai ser|taxa|frete) /.test(x)) && !/ (bairros?|regiao|voces|vcs) .*(entrega|entregam)/.test(x)) return { say: TAXA };
-  if (active && (p.hasOrderData || move || p.yes || p.no) && !has('horas') && !(has('cardapio') && !order) && !(q && has('outraBebida'))) return null; // esta respondendo o pedido
+  if (active && (p.hasOrderData || move || p.yes || p.no) && !has('horas') && !(has('cardapio') && !order && !((p.pay || p.delivery !== null) && !/\?/.test(text))) && !(q && has('outraBebida')) && !(q && !num && has('vem'))) return null; // esta respondendo o pedido
   if (order && !has('tamanho')) return null;
   if (!order && has('aviso') && !/\?/.test(text)) return { say: 'Combinado! 😉 ' + c.HOURS };
   if (!order && has('local')) return { say: 'Não temos lugar para comer aqui. É para *retirar* ou *entrega*. 😉' };
@@ -67,6 +67,7 @@ function duvida(text, c) {
     return { say: c.closedText };
   }
   if (has('entrega') && / (bairros?|regiao) /.test(x)) return { say: DEL };
+  if (m.open && !order && / (da|ainda da|deu|tem) tempo /.test(x) && !/ (que|quais|qual) /.test(x)) return { say: 'Dá sim! 😉 Atendemos hoje das *10h30 às 14h30*.' + (active ? '' : '\n\n' + c.menuText + '\nÉ só me dizer quais e quantas.') };
   if (has('horas') && !/ como funciona /.test(x) && !/ que horas? (vai |que )?(chega|sai|fica|vem)/.test(x)) {
     if (!q && active) return null;
     const shut = day !== null && m.week && !(week[day] && week[day].length) ? `${/o$/.test(WD[day]) ? 'No' : 'Na'} *${WD[day]}* a gente não abre. ` : '', fer = / feriados? /.test(x) ? ' Em feriado pode mudar: confirme com a gente antes.' : '';
