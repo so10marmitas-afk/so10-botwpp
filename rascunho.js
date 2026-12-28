@@ -38,7 +38,7 @@ function build(msgs, ctx, since) {
       if (p.all && f.un && !p.said) p.said = f.un; cart.said = f.said; P.apply(cart, p); if (p.all) p.said = f.said = 0; if (any) f.any = any; if (p.removed.__suco === 0) f.any = 0;
       if (p.said) f.said = p.said;
       if (p.semExt) { f.ext = {}; f.obs = f.obs.split(', ').filter(function (x) { return !/adicional/.test(x); }).join(', '); }
-      if (p.extras.length && !p.question) { var xe = P.precoExtras(p, ctx.extras); Object.keys(xe.tem).forEach(function (k) { f.ext[k] = (f.ext[k] || 0) + xe.tem[k]; }); if (xe.falta) p.obs = (p.obs ? p.obs + ', ' : '') + xe.falta; }
+      if (p.extras.length && !p.question) { var xe = P.precoExtras(p, ctx.extras); if (xe.nao) f.warn.push('Pediu mistura extra, que a loja não vende. Combine com o cliente.'); Object.keys(xe.tem).forEach(function (k) { f.ext[k] = (f.ext[k] || 0) + xe.tem[k]; }); if (xe.falta) p.obs = (p.obs ? p.obs + ', ' : '') + xe.falta; }
       if (p.obs && f.obs.indexOf(p.obs) < 0) f.obs += (f.obs ? ', ' : '') + p.obs;
       p.ambiguous.forEach(function (a) { amb = true; f.warn.push('“' + a.word + '” pode ser mais de um prato.'); });
       if (p.unassigned && !sum(f.dishes)) f.un = p.unassigned;
@@ -86,7 +86,7 @@ function build(msgs, ctx, since) {
 }
 function summary(f, ctx) {
   var l = []; ctx.dishes.forEach(function (d) { if (f.dishes[d.slug]) l.push(f.dishes[d.slug] + 'x ' + d.name); }); ctx.drinks.forEach(function (d) { if (f.drinks[d.slug]) l.push(f.drinks[d.slug] + 'x ' + d.name); });
-  (ctx.extras || []).forEach(function (x) { if (f.ext && f.ext[x.slug]) l.push(f.ext[x.slug] + 'x ' + x.name); }); if (f.obs) l.push('Obs: ' + f.obs);
+  (ctx.extras || []).forEach(function (x) { if (f.ext && f.ext[x.slug]) l.push('+ ' + f.ext[x.slug] + 'x ' + x.name + ' (adicional)'); }); if (f.obs) l.push('Obs: ' + f.obs);
   if (f.delivery === true) l.push('Entrega' + (f.address ? ': ' + f.address : ' (falta o endereço)')); if (f.delivery === false) l.push('Retirada'); if (f.pay) l.push(f.pay === 'pix' ? 'Pix' : 'Dinheiro' + (f.change ? ', troco para R$ ' + f.change / 100 : ''));
   return l.join(' · ');
 }

@@ -44,7 +44,7 @@ function makeBot(deps) {
   function diff(m, s) {
     const e = s.edit, d = s.d, nm = (k) => ((m.dishes.find((x) => x.slug === k) || m.drinks.find((x) => x.slug === k) || (m.extras || []).find((x) => x.slug === k) || {}).name || k), add = [], rem = []; let less = false;
     const cmp = (a, b, dish) => new Set([...Object.keys(a), ...Object.keys(b)]).forEach((k) => { const q = (b[k] || 0) - (a[k] || 0); if (k === '__any' || !q) return; if (q > 0) add.push(`${q}x ${nm(k)}`); else { rem.push(`${-q}x ${nm(k)}`); if (dish) less = true; } });
-    cmp(e.items, d.items, true); cmp(e.drinks, d.drinks, false); cmp(e.ext || {}, d.ext || {}, false);
+    cmp(e.items, d.items, true); cmp(e.drinks, d.drinks, false); new Set([...Object.keys(e.ext || {}), ...Object.keys(d.ext || {})]).forEach((k) => { const q = ((d.ext || {})[k] || 0) - ((e.ext || {})[k] || 0), x = (m.extras || []).find((y) => y.slug === k); if (q) (q > 0 ? add : rem).push(`${Math.abs(q)}x adicional ${x ? x.name : k}`); });
     const other = []; if (d.delivery !== e.delivery) other.push(d.delivery ? 'AGORA E ENTREGA: ' + d.address : 'AGORA E RETIRADA'); else if (d.delivery && d.address !== e.address) other.push('ENDERECO NOVO: ' + d.address);
     if (d.pay !== e.pay) other.push(d.pay === 'pix' ? 'AGORA PIX' : 'AGORA DINHEIRO'); if (d.obs) other.push('OBS: ' + d.obs);
     return { add, rem, less, where: d.delivery !== e.delivery || (d.delivery && d.address !== e.address), pay: d.pay !== e.pay, text: [...add.map((x) => '+ ' + x), ...rem.map((x) => 'TIRAR ' + x), ...other].join('; ') };
@@ -61,7 +61,7 @@ function makeBot(deps) {
     for (const [slug, q] of Object.entries(d.items)) { lines.push(`${q}x ${s.lang === 'es' ? (ESN[slug] || names[slug].name) : names[slug].name}`); sub += q * names[slug].price_cents; }
     let dn = 0;
     for (const [slug, q] of Object.entries(d.drinks)) { const dr = m.drinks.find((x) => x.slug === slug); lines.push(`${q}x ${s.lang === 'es' ? ESN[slug] : dr.name}`); dn += q; }
-    for (const [k, q] of Object.entries(d.ext || {})) { const x = (m.extras || []).find((y) => y.slug === k); if (x) { lines.push(`${q}x ${x.name}`); sub += q * x.price_cents; } }
+    for (const [k, q] of Object.entries(d.ext || {})) { const x = (m.extras || []).find((y) => y.slug === k); if (x) { lines.push(`+ ${q}x ${x.name} (adicional)`); sub += q * x.price_cents; } }
     const u = m.drinks[0] ? m.drinks[0].price_cents : 300, p = m.drinks[0] ? m.drinks[0].pair_price_cents : 500;
     return { lines, sub: sub + drinkTotal(dn, u, p) };
   }
@@ -253,7 +253,7 @@ function makeBot(deps) {
       return { replies: [L(s, `🤖 Sou um robô e ainda não entendo ${what}. Pode escrever pra mim?\n\n`, '🤖 Soy un robot y no puedo escuchar audios. ¿Puedes escribirlo, por favor?\n\n') + (on ? ask(mm, s) : HOWTO(s)) + '\n\n' + PERSON(s)] };
     }
     const m = await deps.menu();
-    if (muted) { const d = info(m, s, text, parse(text, { dishes: cardOf(m), drinks: m.drinks })); return { replies: d && d.say && !d.team && !d.full && !d.fech ? [d.say] : [] }; }
+    if (muted) { const d = info(m, s, text, parse(text, { dishes: cardOf(m), drinks: m.drinks, extras: m.extras })); return { replies: d && d.say && !d.team && !d.full && !d.fech ? [d.say] : [] }; }
     if (digit === -1 && m.open) return { replies: [L(s, 'Responde só com o número:\n\n', 'Marca solo uno de estos números:\n\n') + (s.pending === 'addnew' ? askDup(s, s.known) : s.step === 'idle' ? hello(m, s) : ask(m, s))] };
     if (digit > 0 && !s.opt && m.open && s.pending === 'confirm') return { replies: [ask(m, s)] };
     if (m.open && !s.edit && /\b(sem|n[aã]o quero|sin) (sucos?|jugos?)\b/i.test(text) && !Object.keys(s.d.drinks).length) { s.d.juice = 'nao'; text = text.replace(/,?\s*\b(e |mas )?(sem|n[aã]o quero|sin) (sucos?|jugos?)\b/i, '').replace(/^[\s,.;]+/, ''); if (!/[a-z0-9]/i.test(text) && has(s)) return { replies: [ask(m, s)] }; }
@@ -294,7 +294,7 @@ function makeBot(deps) {
       const l = text.split('\n').filter((x) => x.trim()), dito = (x) => Object.keys(parse(x, { dishes: cardOf(m), drinks: m.drinks }).items), nomes = l.filter((x) => /^\s*[A-Za-zÀ-ÿ]{2,15}( [A-Za-zÀ-ÿ]{2,15})?\s*:\s*\S/.test(x) && dito(x).length), tem = nomes.flatMap(dito);
       if (nomes.length) text = l.filter((x) => { const i = dito(x); return nomes.includes(x) || !/\b(vamos|vou|iremos|vai ser)\b/i.test(x) || /\d/.test(x) || !i.length || !i.every((k) => tem.includes(k)); }).join('\n');
     }
-    const p = parse(text, { dishes: cardOf(m), drinks: m.drinks });
+    const p = parse(text, { dishes: cardOf(m), drinks: m.drinks, extras: m.extras });
     if (s.step !== 'idle' && has(s) && !p.hasOrderData && !p.address && !p.pay && !p.obs && /\b(avisa\w*|me liga\w*|interfone|campainha|port[aã]o|casa (?:[eé]|fica)|port[aã]ria|toca\w*)\b/i.test(text) && !/\?/.test(text)) p.obs = text.replace(/\s+/g, ' ').trim().slice(0, 120); // recado para o motoboy
     const nt = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (/\b(paguei|ja paguei|pagamento feito|fiz o pix|pix feito|enviei o pix|mandei o pix|comprovante|ya pague|pague|hice el pix|ya hice el pago|transferi)\b/.test(nt)) {
@@ -451,8 +451,10 @@ function makeBot(deps) {
       }
     }
 
-    if (p.extraQ) { const x = precoExtras({ extras: p.extraQ }, m.extras); if (x.falta) return hand('Perguntou sobre ' + x.falta, 'Vou ver com a equipe e já te respondem aqui. 😉'); const l = Object.keys(x.tem).map((k) => m.extras.find((y) => y.slug === k)); return { replies: ['Tem sim! ' + l.map((y) => `*${y.name}* sai por *${brl(y.price_cents)}*`).join(' e ') + '. É só falar que eu coloco no seu pedido. 😉'] }; }
-    if ((p.extras || []).length) { const x = precoExtras(p, m.extras); p.ext = x.tem; p.extra = x.falta; if (x.falta) p.obs = (p.obs ? p.obs + ', ' : '') + x.falta; if (Object.keys(x.tem).length && !has(s) && !p.hasOrderData) { p.ext = {}; } }
+    const lisEx = () => 'De adicional temos: ' + m.extras.map((y) => `*${y.name}* ${brl(y.price_cents)}`).join(', ') + '.';
+    if ((m.extras || []).length && !p.extraQ && !(p.extras || []).length && !p.hasOrderData && /\b(adicional|adicionais|acrescimos?)\b/.test(nt) && !p.semExt) return { replies: [lisEx() + ' É só falar que eu coloco no seu pedido. 😉'] };
+    if (p.extraQ) { const x = precoExtras({ extras: p.extraQ }, m.extras); if (x.nao && !x.falta && !Object.keys(x.tem).length) return { replies: ['Mistura extra a gente não faz. ' + lisEx()] }; if (x.falta) return hand('Perguntou sobre ' + x.falta, 'Vou ver com a equipe e já te respondem aqui. 😉'); const l = Object.keys(x.tem).map((k) => m.extras.find((y) => y.slug === k)); return { replies: ['Tem sim! ' + l.map((y) => `*${y.name}* sai por *${brl(y.price_cents)}*`).join(' e ') + '. É só falar que eu coloco no seu pedido. 😉'] }; }
+    if ((p.extras || []).length) { const x = precoExtras(p, m.extras); if (x.nao) pre += 'Mistura extra a gente não faz. ' + lisEx() + '\n\n'; p.ext = x.tem; p.extra = x.falta; if (x.falta) p.obs = (p.obs ? p.obs + ', ' : '') + x.falta; if (Object.keys(x.tem).length && !has(s) && !p.hasOrderData) { p.ext = {}; } }
     { const u = Object.keys(p.solto || {}); if (p.obs && u.length === 1 && Object.keys(p.items).length === 1 && Object.keys(s.d.items).length > 1 && !p.obs.includes(':')) p.obs = m.dishes.find((x) => x.slug === u[0]) ? m.dishes.find((x) => x.slug === u[0]).name + ': ' + p.obs : p.obs; } // de qual prato e o "sem arroz"
     if (p.obs && !p.extra && s.step !== 'idle' && !(s.step === 'confirming') && has(s) && (!p.hasOrderData || Object.keys(p.solto || {}).length)) pre += L(s, `Certo, _${p.obs}_. 👍\n\n`, `Listo, _${p.obs}_. 👍\n\n`);
     const yesBut = s.step === 'confirming' && p.saidYes && !p.yes, before = JSON.stringify(s.d);
