@@ -116,5 +116,19 @@ module.exports = [
     ['Pede uma pessoa pelo menu', ['oi', '0'], { pedidos: 0, equipe: /atendente/ }],
     ['Não dá para entender três vezes', ['asdf', 'qwert', 'zxcv'], { pedidos: 0, equipe: /não entendeu/ }],
     ['Agradece no final', [F, 'sim', 'obrigada!'], { pedidos: 1, diz: /Por nada/ }]
+  ]],
+  ['Loja fechada', [
+    ['Quer pedir no domingo', [{ fechado: true }, 'Oi quero três marmita'], { pedidos: 0, diz: /fechado. Voltamos \*amanhã \(segunda-feira\), a partir das 10h30.*anoto o seu pedido/s }],
+    ['Agradece e pergunta os dias', [{ fechado: true }, 'Oi quero três marmita', 'Ok obrigado', 'Quais dias vocês funcionam?'], { pedidos: 0, diz: /segunda a sexta, das 10h30/ }],
+    ['Pergunta o cardápio', [{ fechado: true }, 'oi', 'qual o cardápio?'], { pedidos: 0, diz: /cardápio de \*amanhã \(segunda-feira\).*Omelete/s }],
+    ['Pergunta o preço', [{ fechado: true }, 'oi', 'quanto custa a marmita?'], { pedidos: 0, diz: /R\$ 10/ }],
+    ['Vocês abrem amanhã?', [{ fechado: true }, 'vocês abrem amanhã?'], { pedidos: 0, diz: /Voltamos \*amanhã/ }],
+    ['Vocês abrem no sábado? (loja aberta)', ['vocês abrem amanhã?'], { pedidos: 0, diz: /segunda a sexta/ }],
+    ['Onde fica', [{ fechado: true }, 'oi', 'onde fica?'], { pedidos: 0, diz: /Rua Verso/ }],
+    ['Quanto tempo demora, com a loja fechada', [{ fechado: true }, 'quanto tempo demora?'], { pedidos: 0, diz: /fechado/ }],
+    ['Só fala "ok": não fica repetindo', [{ fechado: true }, 'oi', 'ok'], { pedidos: 0, nao: /fechado/ }],
+    ['Áudio com a loja fechada', [{ fechado: true }, { audio: true }], { pedidos: 0, diz: /robô.*fechado/s }],
+    ['Pede uma pessoa com a loja fechada', [{ fechado: true }, 'quero falar com atendente'], { pedidos: 0, equipe: /atendente/, diz: /Avisei a equipe.*Voltamos/s }],
+    ['Encomenda para amanhã', [{ fechado: true }, 'quero 2 frango para amanhã'], { pedidos: 0, equipe: /OUTRO DIA/ }]
   ]]
 ];
