@@ -13,4 +13,6 @@ async function print(name, buf) {
   const f = path.join(os.tmpdir(), 'so10-' + process.pid + '-' + Date.now() + '.bin'); fs.writeFileSync(f, buf);
   try { await ps(['-Acao', 'imprimir', '-Nome', name, '-Arquivo', f]); } finally { try { fs.unlinkSync(f); } catch (e) {} }
 }
-module.exports = { list, choose, print, WIN };
+// print_off = { off, at }: desligada, so imprime o que alguem pediu na mao; religada, nao solta os pedidos de antes
+const deve = (o, c) => !!o.printed_at || !(c && (c.off === true || (c.at && Date.parse(o.amended_at || o.created_at) < Date.parse(c.at))));
+module.exports = { deve, list, choose, print, WIN };

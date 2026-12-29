@@ -31,5 +31,17 @@ const quantos = async (falas, o = {}) => { const w = mundo(falas, o); w.anda(o.e
   eq('ja lancado sem telefone', await quantos(OK, { ja: 1, orders: [{ phone: null, total_cents: 1200, created_at: new Date(T + 40e3).toISOString() }] }), 0); eq('numero oculto', await quantos(OK, { phone: 'id99' }), 0);
   { const a = mundo(OK), f = R.build((await a.api.rest('bot_log?id=gt.0')), { dishes: DD, drinks: DR, pix: '11926680866' }); a.anda(7e4); await a.api.createOrder(R.order(f, '11911112222')); a.orders[0].created_at = new Date(T).toISOString(); a.orders[0].phone = null; await a.e.passo(); eq('funcionario e robo juntos: um so', a.orders.length, 1); }
   { const a = mundo(OK, { erro: true }); a.anda(7e4); for (let i = 0; i < 6; i++) await a.e.passo(); eq('erro nao trava', a.orders.length, 0); }
+  // modo teste: manda o que entendeu e diz o que conferir
+  const TS = { auto: true, teste: true, at: new Date(T).toISOString() }, tst = async (falas, o = {}) => { const a = mundo(falas, { cfg: TS, ...o }); a.anda(o.espera || 6 * 60e3); await a.e.passo(); await a.e.passo(); return a.orders; };
+  { const a = mundo([['in', '1 frango assado'], OK[2], OK[4]], { cfg: TS }); a.anda(2 * 60e3); await a.e.passo(); eq('teste: espera 5 minutos', a.orders.length, 0); }
+  let q = await tst([['in', '1 frango assado'], OK[2], OK[4]]); eq('teste: sem saber entrega', [q.length, q[0] && q[0].is_delivery, q[0] && q[0].notes], [1, false, 'TESTE DO ROBÔ. Conferir: se é entrega ou retirada']);
+  q = await tst([['in', '2 omelete para entregar'], OK[2], OK[4]]); eq('teste: sem endereco', [q.length, q[0] && q[0].address, q[0] && q[0].delivery_fee_cents == null], [1, 'CONFERIR o endereço na conversa', true]);
+  q = await tst(OK); eq('teste: completo', [q.length, q[0] && q[0].notes, q[0] && q[0].address, q[0] && q[0].delivery_fee_cents], [1, 'TESTE DO ROBÔ', 'Rua Verso 100', 200]);
+  q = await tst([['in', '', 'audio'], ...OK]); eq('teste: com audio, avisa', [q.length, /ouvir o áudio/.test(q[0] && q[0].notes)], [1, true]);
+  eq('teste: sem prato nao vai', (await tst([['in', 'manda uma'], OK[2], OK[4]])).length, 0); eq('teste: so perguntou', (await tst([['in', 'tem frango assado?'], ['human', 'tem sim']])).length, 0); eq('teste: prato que nao tem', (await tst([['in', '1 frango ao molho'], OK[2], OK[4]])).length, 0);
+  eq('teste: antes de ligar', (await tst(OK, { cfg: { ...TS, at: new Date(T + 60e3).toISOString() } })).length, 0); eq('teste: fechada', (await tst(OK, { fechada: true })).length, 0); eq('teste: antigo', (await tst(OK, { espera: 2 * 3600e3 })).length, 0);
+  // impressao desligada
+  const deve = require('./impressora').deve, H = (m) => new Date(T + m * 60e3).toISOString(), ped = { created_at: H(0), printed_at: null };
+  eq('impressao', [deve(ped, null), deve(ped, { off: true, at: H(-9) }), deve({ ...ped, printed_at: '1970-01-01T00:00:00+00:00' }, { off: true, at: H(-9) }), deve(ped, { off: false, at: H(5) }), deve(ped, { off: false, at: H(-5) }), deve({ ...ped, amended_at: H(9) }, { off: false, at: H(5) })], [true, false, true, false, true, true]);
   console.log(bad ? bad + ' FALHARAM' : 'envio sozinho: TUDO OK'); process.exit(bad ? 1 : 0);
 })();

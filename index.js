@@ -116,11 +116,12 @@ const fails = {}; let printing = false;
 async function pump() {
   if (!PRINT || printing || !stat.impressora || cfg.pausar) return; printing = true;
   try {
-    for (const o of await api.toPrint()) {
-      if (Date.now() - new Date(o.created_at) > 3 * 3600e3 || (fails[o.id] || 0) >= 5) continue;
+    const fila = await api.toPrint(), off = fila.length ? await api.setting('print_off') : null; // sem conseguir ler, nao imprime agora: tenta de novo em 4 segundos
+    for (const o of fila) {
+      if (!P.deve(o, off) || (!o.printed_at && Date.now() - new Date(o.created_at) > 3 * 3600e3) || (fails[o.id] || 0) >= 5) continue;
       if (!(await api.claimPrint(o.id))) continue;
       try { await P.print(stat.impressora, C.ticket(o)); stat.impressas++; stat.erroImpressao = null; console.log('comanda #' + o.number); }
-      catch (e) { fails[o.id] = (fails[o.id] || 0) + 1; stat.erroImpressao = e.message; console.error('impressao', e.message); await api.unclaimPrint(o.id); break; }
+      catch (e) { fails[o.id] = (fails[o.id] || 0) + 1; stat.erroImpressao = e.message; console.error('impressao', e.message); await api.unclaimPrint(o.id, o.printed_at); break; }
     }
   } catch (e) { console.error('fila de impressao', e.message); } finally { printing = false; }
 }

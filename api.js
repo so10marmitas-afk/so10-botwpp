@@ -83,9 +83,10 @@ const heartbeat = async (v) => rest('settings?key=eq.bot_heartbeat', { method: '
 const setting = async (key) => { const r = await rest('settings?key=eq.' + key + '&select=value'); return r && r[0] ? r[0].value : null; };
 const printBeat = async (v) => rest('settings?key=eq.print_heartbeat', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ value: v }) });
 // impressao: pega os pedidos sem comanda e "reserva" um por vez (dois computadores nunca imprimem o mesmo)
-const toPrint = async () => rest(`orders?day=eq.${today()}&printed_at=is.null&status=neq.cancelado&select=*,order_items(*)&order=created_at`);
-const claimPrint = async (id) => ((await rest(`orders?id=eq.${id}&printed_at=is.null&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ printed_at: new Date().toISOString() }) })) || []).length > 0;
-const unclaimPrint = async (id) => rest(`orders?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ printed_at: null }) });
+const FILA = 'or=(printed_at.is.null,printed_at.eq.%221970-01-01T00:00:00Z%22)'; // 1970 = alguem tocou em Imprimir com a impressao automatica desligada
+const toPrint = async () => rest(`orders?day=eq.${today()}&${FILA}&status=neq.cancelado&select=*,order_items(*)&order=created_at`);
+const claimPrint = async (id) => ((await rest(`orders?id=eq.${id}&${FILA}&select=id`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ printed_at: new Date().toISOString() }) })) || []).length > 0;
+const unclaimPrint = async (id, voltar) => rest(`orders?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ printed_at: voltar || null }) });
 // a equipe assumiu a conversa (ou lancou o pedido por ela) nas ultimas 2 horas?
 // { staff: a equipe esta com a conversa, back: quando devolveu ao robo }
 const owner = async (phone) => { const r = await rest(`bot_log?phone=eq.${phone}&dir=eq.note&meta->>by=not.is.null&at=gte.${new Date(Date.now() - 2 * 3600e3).toISOString()}&select=at,meta&order=id.desc&limit=1`), n = r && r[0]; return { staff: !!n && n.meta.by === 'equipe', back: n && n.meta.by === 'robo' ? +new Date(n.at) : 0 }; };
