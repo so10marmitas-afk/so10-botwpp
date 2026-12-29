@@ -51,11 +51,12 @@ function build(msgs, ctx, since) {
       if (p.obs && f.obs.indexOf(p.obs) < 0) f.obs += (f.obs ? ', ' : '') + p.obs;
       p.ambiguous.forEach(function (a) { amb = true; f.warn.push('“' + a.word + '” pode ser mais de um prato.'); });
       if (p.unassigned && !sum(f.dishes)) f.un = p.unassigned;
-      if (p.delivery !== null) f.delivery = p.delivery;
-      if (p.address) f.address = p.address;
+      if (p.delivery !== null) { f.delivery = p.delivery; f.retDepois = p.delivery === false && !!f.address; }
+      if (p.address && /\d/.test(f.address) && !/\d/.test(p.address)) { if (f.address.indexOf(p.address) < 0) f.address = (f.address + ', ' + p.address).slice(0, 190); } // ja tinha rua com numero: isto e referencia
+      else if (p.address) { f.address = p.address; if (p.delivery === null) f.retDepois = false; }
       else if (f.address && !p.hasOrderData && !p.pay && !/\?/.test(line) && !/\bavisa/i.test(line) && /\b(ap|apto|apartamento|bloco|casa|port[aã]o|fundos|n[uú]mero|torre|bl|andar|sala|condom[ií]nio|galp[aã]o)(?![\wà-ú])/i.test(line) && f.address.indexOf(line.trim()) < 0) f.address = (f.address + ', ' + line.trim()).slice(0, 190);
       else if (!p.hasOrderData && !p.edits && !p.obs && !p.pay && p.change === undefined && /[a-zà-ÿ]{4,}.*\b\d{1,5}\b/i.test(line) && !/\b(reais|horas?|minutos?|troco|pix|r\$|eu|pago|pagar|km|dia|dias|at[eé]|n[aã]o|avisa|fechad\w*|marmitas?)(?![\wà-ú])/i.test(line) && !/\d\/\d|:\s*\d/.test(line)) loose = line.trim();
-      if (p.pay) f.pay = p.pay;
+      if (p.pay && !(p.payTroco && f.pay)) f.pay = p.pay;
       if (p.change !== undefined) f.change = p.change;
       if (p.name) f.name = p.name;
       if (voz) { [['dishes', 'd'], ['drinks', 's'], ['ext', 'x']].forEach(function (k) { var o = ini['v' + k[1]] = ini['v' + k[1]] || {}; Object.keys(f[k[0]]).forEach(function (q) { o[q] = Math.max(o[q] || 0, f[k[0]][q]); }); f[k[0]] = {}; }); } // na fala a pessoa repete: conta uma vez so
@@ -86,6 +87,7 @@ function build(msgs, ctx, since) {
     (ctx.extras || []).forEach(function (x) { pr += (f.ext[x.slug] || 0) * x.price_cents; });
     var fee = f.total - pr;
     if (fee > 0 && fee <= 500 && f.delivery !== false) { f.fee = fee; if (/adicional/.test(f.obs)) { f.fee = null; f.warn.push('Tem adicional no pedido: confira quanto é a entrega.'); } }
+    else if (!fee && f.delivery === false && f.retDepois) f.semTaxa = true; // total bate sem entrega: vem buscar mesmo
     else if (fee) f.warn.push('A equipe falou R$ ' + (f.total / 100).toFixed(2).replace('.', ',') + ', mas os itens dão R$ ' + (pr / 100).toFixed(2).replace('.', ',') + '. Confira.');
   }
   if (f.deal && !f.count && !f.dificil) f.warn.push('Não entendi os itens: escolha os pratos olhando a conversa.');
@@ -97,7 +99,7 @@ function build(msgs, ctx, since) {
   if (f.delivery !== false && !f.address && ctx.address && f.delivery) { f.address = ad; f.addrOld = true; }
   if (!sum(f.dishes)) q.push('os pratos'); if (f.any) q.push('o sabor do suco'); if (f.audio) q.push('ouvir o áudio'); if (f.dobro) q.push('conferir a quantidade'); if (f.fora) q.push('ver o que não tem hoje'); if (/adicional/.test(f.obs)) q.push('o valor do adicional');
   if (f.said > sum(f.dishes)) q.push('conferir a quantidade'); if (amb) q.push('qual prato é');
-  if (f.delivery === null || (f.delivery === false && (loose || f.address))) q.push('se é entrega ou retirada'); if (f.delivery && !/[a-zà-ú]{3}/i.test(f.address)) q.push('o endereço'); if (!f.pay) q.push('o pagamento');
+  if (f.delivery === null || (f.delivery === false && !f.semTaxa && (loose || f.address))) q.push('se é entrega ou retirada'); if (f.delivery && !/[a-zà-ú]{3}/i.test(f.address)) q.push('o endereço'); if (!f.pay) q.push('o pagamento');
   if (f.delivery && !f.fee) q.push('a taxa'); if (f.total && f.count && f.delivery !== null && f.total !== pr + (f.fee || 0)) q.push('o total não bate');
   f.ready = !!f.deal && !q.length;
   // sozinho, o robo so manda se a equipe digitou o total, a conta fecha e o cliente seguiu (comprovante no Pix)

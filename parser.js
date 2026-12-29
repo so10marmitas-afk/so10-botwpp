@@ -155,6 +155,7 @@ function precoExtras(p, lista) {
 }
 function parse(text, ctx) {
   // ctx: { dishes:[{slug,name}], drinks:[{slug,name}] }
+  text = String(text || '').replace(/\b(?:e\s+|com\s+)?(?:(?:um|o|aquele)\s+)?zoi(?:[aã]o|udo|nho)(?![\wà-ú])/gi, 'com ovo').replace(/(^|\n|[.,]\s*)R\.?\s+(?=[A-ZÀ-Ý][^\n;]*\d)/g, '$1Rua '); // zoiao = ovo; "R Fulano, 41" = Rua
   const lns = String(text || '').split('\n'), had = new Set(); // a mesma linha mandada duas vezes conta uma vez
   const raw = lns.filter((l) => { const k = norm(l); if (k.length > 3 && had.has(k)) return false; had.add(k); return true; }).join('\n');
   const O = observa(raw, ctx.dishes || [], ctx.extras), n = O.n.replace(/ +/g, ' ');
@@ -219,8 +220,11 @@ function parse(text, ctx) {
   else if (/troco|cambio|vuelto/.test(n) && m) out.change = +m[1] * 100;
   else if (m && out.pay === 'dinheiro' && /troco|cambio|vuelto/.test(n)) out.change = +m[1] * 100;
 
+  if (out.change !== undefined && !out.pay && !out.card) { out.pay = 'dinheiro'; out.payTroco = true; } // falou de troco: e dinheiro
+
   // endereco (usa o texto original para manter numeros e acentos)
-  const am = raw.match(/\b(?:rua|r\.|avenida|av\.?|travessa|tv\.|alameda|estrada|largo|pra[cç]a|beco|viela|calle)\s[^\n;]{1,120}/i) || raw.match(/(?:endere[cç]o|direcci[oó]n)[:\s]+(?!(?:de|do|da) (?:voc|vc|loja|restaurante|ustedes)|errad|nov|por favor|para|pra)([^\n;?]{5,140})(?!\?)$/im);
+  const vias = raw.match(/\b(?:rua|r\.|avenida|av\.?|travessa|tv\.|alameda|estrada|largo|pra[cç]a|beco|viela|calle)\s[^\n;]{1,120}/gi), via = vias && (vias.find((x) => /\d/.test(x)) || vias[0]); // com duas linhas de rua, vale a que tem numero
+  const am = (via && [via]) || raw.match(/(?:endere[cç]o|direcci[oó]n)[:\s]+(?!(?:de|do|da) (?:voc|vc|loja|restaurante|ustedes)|errad|nov|por favor|para|pra)([^\n;?]{5,140})(?!\?)$/im);
   if (am) out.address = (am[1] || am[0]).trim().split(/[,;.]?\s+(?:pago|paga|pagar|pagamento|no pix|em dinheiro|no dinheiro|pix|dinheiro|sem troco|troco)\b/i)[0].replace(/[\s,.;]+(pix|dinheiro|entrega|sem troco|troco.*)$/i, '').replace(/[\s,.;]+$/, '').trim();
 
   const nm = raw.match(/(?:meu nome [eé]|me chamo|sou (?:o|a)|aqui [eé] (?:o|a)|mi nombre es|me llamo|soy)\s+([A-Za-zÀ-ÿ]{2,20})/i);

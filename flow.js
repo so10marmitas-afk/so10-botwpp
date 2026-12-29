@@ -146,6 +146,7 @@ function makeBot(deps) {
     return L(s, `Você já fez um pedido igual há ${min} min, o *#${o.number}*.\n`, `Ya hiciste un pedido igual hace ${min} min, el *#${o.number}*.\n`) + list(s, [['nao', L(s, 'Foi repetido, deixa só um', 'Fue repetido, deja solo uno')], ['mais um', L(s, 'Quero mais um igual', 'Quiero otro igual')]]);
   };
 
+  const NAOEND = /\b(quanto|quantos|total|esse aqui|e esse|certo ne|comprovante|chave|paguei|mandei|manda|espera|ja vou|calma|obrigad[oa]|valeu)\b/; // conversa, nao endereco
   function merge(s, p, text) {
     const d = s.d;
     if (s.pending === 'swap' && s.swapWait) { const k = s.swapWait.kind === 'dish' ? p.items : p.drinks, id = Object.keys(k).find((x) => x !== '__any' && x !== s.swapWait.id); if (id) { p.swapFrom = [s.swapWait]; p.swapTo = { id, kind: s.swapWait.kind, qty: s.swapWait.qty }; delete k[id]; s.swapWait = null; } else if (p.no) s.swapWait = null; }
@@ -159,7 +160,7 @@ function makeBot(deps) {
       const a = text.trim().match(/^(?:(?:[eé]|eh|ali|aqui|moro|fica|estou|to|t[oô]|pra|para|perto)\s+)*(?:na|no)\s+([a-zà-ú]{3,}[\s\S]{2,120})$/i) || text.trim().match(/^([a-zà-ú]{4,}(?:\s+[a-zà-ú.]{2,})+[\s,]+(?:n[ºo°.]*\s*)?\d{1,5}\b[\s\S]{0,60})$/i);
       if (a) { d.delivery = true; s.pending = 'address'; text = a[1]; }
     }
-    if (s.pending === 'address' && !p.address && text.trim().length >= (s.addrTry ? 1 : 5) && !p.yes && !p.no && !p.hasOrderData && !p.edits && !p.obs && !p.pay && !/\?\s*$/.test(text) && !/\b(marmitas?|marmitex|manda so|so isso)\b/i.test(nt0(text))) { const t = text.trim().replace(/[\s,]*\bpor favor\b[.!]*/ig, '').replace(/\s*\n\s*/g, ', '); if (/\d|s\/n|sem numero/i.test(t) || s.addrTry) { p.address = (s.addrTry && s.addrTry !== true ? s.addrTry + ', ' : '') + t; s.addrTry = false; } else s.addrTry = t; }
+    if (s.pending === 'address' && !p.address && text.trim().length >= (s.addrTry ? 1 : 5) && !/\?{2,}/.test(text) && !NAOEND.test(nt0(text)) && !p.yes && !p.no && !p.hasOrderData && !p.edits && !p.obs && !p.pay && !/\?\s*$/.test(text) && !/\b(marmitas?|marmitex|manda so|so isso)\b/i.test(nt0(text))) { const t = text.trim().replace(/[\s,]*\bpor favor\b[.!]*/ig, '').replace(/\s*\n\s*/g, ', '); if (/\d|s\/n|sem numero/i.test(t) || s.addrTry) { p.address = (s.addrTry && s.addrTry !== true ? s.addrTry + ', ' : '') + t; s.addrTry = false; } else s.addrTry = t; }
     else if (d.address && !p.address && !p.hasOrderData && /\b(ap|apto|apartamento|bloco|casa|portao|fundos|referencia|perto|em frente|ao lado|n[uú]mero|complemento|torre|bl|quadra|lote|andar|sala|condom[ií]nio|galp[aã]o)(?![\wà-ú])/i.test(text) && !/\?/.test(text)) d.address = (d.address + ', ' + text.replace(/^\s*(sim|ok|isso|certo)[\s,.!]*/i, '').trim()).slice(0, 190);
     if (s.pending === 'flavor') {
       const g = /goiaba|guayaba/i.test(text), mg = /manga|mango/i.test(text);
@@ -203,16 +204,38 @@ function makeBot(deps) {
     return t.replace(/Temos suco de \*goiaba\* e \*manga\*[^\n]*?2 por R\$ 5\*\./g, 'Os sucos acabaram hoje.').replace(/\n\nSe quiser suco também[^\n]*/g, '').replace(/\n_Sem suco\. Se quiser[^\n]*/g, '');
   }
   // o numero so vale para a pergunta que acabou de ser mostrada
+  // jeito que o cliente escreve de verdade -> jeito que o robo entende. Devolve outra mensagem, uma resposta pronta ou nada
+  const CARDQ = /\b(trabalhand\w*|o ?q(ue)? (temos|tem|sobrou)|tem o ?q(ue)?|(temos|tem) (almoco|comida|marmita)( ainda| hoje)?|hoje tem ou|cheguei tarde|ainda tem( comida| almoco| marmita)?$)/; // so vale quando o resto nao entendeu
+  const OLA = /^(boa+|bom|bo|oi+e?|ola|salve|opa|eai|e ai|fala)( (boa+|dia+|di|tard\w{0,2}|noit\w{0,2}|meu|minha|amig[oa]|irmao|mano|chefe|querid[oa]|bom|patrao|parceiro|tudo|bem))*$/;
+  async function prepara(b) {
+    const s = st(b.phone), now = deps.now(), kind = b.kind || 'text'; if (b.fromMe || now < s.mutedUntil || !b.text) return null;
+    const m = await deps.menu(); if (!m.open) return null; const pz = (t) => parse(t, { dishes: cardOf(m), drinks: m.drinks, extras: m.extras });
+    if (kind === 'image' || kind === 'document') { // foto com o pedido escrito na legenda
+      const p = pz(b.text); return !has(s) && Object.keys(p.items).length && !p.question ? { ...b, kind: 'text' } : null;
+    }
+    if (kind !== 'text') return null; const nt = nt0(b.text).replace(/[^a-z0-9: ]/g, ' ').replace(/\s+/g, ' ').trim(), p = pz(b.text);
+    if (s.sug && (now - s.sugAt > 15 * 60e3 || p.hasOrderData && Object.keys(p.items).length)) s.sug = null;
+    if (s.sug && !has(s)) { // "Tem toscana?" "Tem sim, quantos?" "Vou querer uma"
+      const d = m.dishes.find((x) => x.slug === s.sug), q = !/\d:\d|\d ?(h|hs|horas?|reais|min)\b|\d{3}/.test(nt) && /(?:^|\s)(uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|[1-9]\d?)(?=\s|$)/.exec(nt), sim = /^(sim|quero|vou querer|vo querer|pode ser|pode mandar|pode|isso|manda|separa)( sim)?( por favor| pfv| pf)?$/.test(nt);
+      if (d && !m.sold[d.slug] && nt.split(' ').length <= 12 && (q || sim) && !/\b(suco|sucos|nao)\b/.test(nt)) { s.sug = null; return { ...b, text: (q ? q[1] : '1') + ' ' + d.name + (/\b(entreg\w*|traz\w*)\b/.test(nt) ? '\npara entregar' : /\b(retir\w*|buscar|pegar)\b/.test(nt) ? '\nvou retirar' : '') }; }
+    }
+    if (!has(s) && /^(de nada|por nada|disponha|boas? vendas?|bom trabalho|bom descanso)( .{0,25})?$/.test(nt)) return { replies: [] };
+    if (/^juice/.test(s.pending || '') && has(s) && /^(blz|beleza|demorou|ta bom|tranquilo|show|fechou|pode mandar|manda|so|so ela|caprichad[oa])$/.test(nt)) return { ...b, text: 'sem suco' };
+    if (s.pending === 'confirm' && has(s) && s.pixProof && s.d.pay === 'pix' && /^((feito|isso|ta bom|certo|blz|beleza|ok|de nada|pronto|paguei|mandei|obg|obgd[oa]|obrigad[oa]|valeu|boas? vendas?)\s*)+$/.test(nt)) return { ...b, text: 'sim' }; // viu o resumo, pagou e disse "feito"
+    if (s.step !== 'idle' && has(s) && /^((fica|ficou|deu|da) (quanto|quantos|qto)( tudo| no total)?|no total)$/.test(nt)) return { ...b, text: 'quanto fica' };
+    return null;
+  }
   async function onMessage(b) {
-    const res = await answer(b), s = S.get(b.phone), semS = res && res.replies && res.replies.some((r) => /suco|goiaba|manga/i.test(r)) ? await deps.menu() : null;
+    const pr = await prepara(b); if (pr && pr.replies) return pr; const res = await answer(pr || b), s = S.get(b.phone), semS = res && res.replies && res.replies.some((r) => /suco|goiaba|manga/i.test(r)) ? await deps.menu() : null;
     if (semS && (semS.drinksOff || []).length) res.replies = res.replies.map((r) => falaSuco(r, semS));
     const last = res && res.replies && res.replies[res.replies.length - 1];
+    { const q = s && last && /Tem sim: \*([^*,]+)\*[\s\S]*Quantos você quer/.exec(last), mm = q && await deps.menu(), d = mm && mm.dishes.find((x) => x.name === q[1]); if (d) { s.sug = d.slug; s.sugAt = deps.now(); } }
     if (s && last && !/\*1\* - /.test(last)) s.opt = null;
     if (s && (res && res.replies || []).some((r) => /\*(Hoje tem|Hoy hay):\*/.test(r))) s.menuAt = deps.now();
     return res;
   }
   const AUTOMSG = /em breve (te |lhe |vamos |iremos |voce )?\w*(atend|retorn|respond)|deixe (seu|o seu) nome|agradece(mos)? (o |a )?(seu|sua) (contato|mensagem)|mensagem automatica|\bcomunicado\b[\s\S]*(recesso|ferias|fechad)/;
-  const PAPO = /^(?=.*\b(natal|ano novo|reveillon|churrasco|de boa|na paz|tmj|tranquilo|kk+|rsrs+|(ha){2,}\w*|meu querido)\b)(?!.*\b(marmitas?|pix|dinheiro|entrega\w*|retir\w*|rua|suco|frango|omelete|toscana|calabresa|carne|bisteca|cardapio|abre\w*|abert\w*|atende\w*|funciona\w*|quanto|horas?|fecha\w*|vai ter|troco|pedido|quero|queria|cancel\w*)\b)[a-z ]+$/;
+  const PAPO = /^(?=.*\b(natal|ano novo|reveillon|churrasco|de boa|na paz|tmj|tranquilo|kk+|rsrs+|(ha){2,}\w*|meu querido)\b)(?!.*\b(marmitas?|pix|dinheiro|entrega\w*|retir\w*|rua|suco|frango|omelete|toscana|calabresa|carne|bisteca|cardapio|abre\w*|abert\w*|atende\w*|funciona\w*|quanto|horas?|fecha\w*|vai ter|troco|pedido|quero|queria|cancel\w*|hoje tem|cheguei tarde|almoco)\b)[a-z ]+$/;
   const nt0 = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   async function answer({ phone, name, text = '', kind = 'text', fromMe = false }, split = false) {
     const s = st(phone), now = deps.now();
@@ -240,7 +263,7 @@ function makeBot(deps) {
       const o = has(s) ? null : await recent(phone); if (!o) s.pixProof = now;
       await deps.handoff({ phone, name, reason: (o ? `Pedido #${o.number}: ` : '') + 'Imagem/comprovante recebido (conferir o Pix)', text });
       if (o) return { replies: [L(s, `Recebi, obrigado! 🙏 Já vamos conferir o Pix do pedido *#${o.number}*.`, `¡Recibido! 🙏 El equipo va a verificar el Pix del pedido *#${o.number}*.`)], handoff: 'comprovante' };
-      if (has(s)) { const mm = await deps.menu(); if (mm.open) return { replies: [L(s, 'Recebi a foto! 🙏 A equipe já vai ver.\n\n', '¡Recibí la imagen! 🙏 El equipo la va a verificar.\n\n') + ask(mm, s)], handoff: 'comprovante' }; }
+      if (has(s)) { const mm = await deps.menu(); if (mm.open && !s.edit && /^juice/.test(s.pending || '')) s.d.juice = 'nao'; if (mm.open && !s.edit && !s.d.pay) s.d.pay = 'pix'; if (mm.open) return { replies: [L(s, 'Recebi a foto! 🙏 A equipe já vai ver.\n\n', '¡Recibí la imagen! 🙏 El equipo la va a verificar.\n\n') + ask(mm, s)], handoff: 'comprovante' }; }
       return { replies: [L(s, 'Recebi, obrigado! 🙏 Já vamos conferir o Pix. Agora me fala o que você quer pedir.', '¡Recibí tu comprobante, gracias! 🙏 El equipo va a verificar el Pix. Ahora dime qué quieres pedir.')], handoff: 'comprovante' };
     }
     if (kind === 'figurinha' || (kind === 'text' && text.trim() && !/[\p{L}\p{N}?]|\u{1F44D}|\u{1F44C}|\u2705/u.test(text))) return { replies: [] }; // so emoji
@@ -464,6 +487,10 @@ function makeBot(deps) {
     if (/^juice/.test(s.pending || '') && (p.delivery !== null || p.address || p.pay)) s.d.juice = 'nao'; // seguiu em frente sem responder do suco
     const jz = /^juice/.test(s.pending || ''); merge(s, p, text); if (jz && s.d.delivery !== null) s.d.juice = 'nao';
     const understood = p.hasOrderData || p.delivery !== null || p.address || p.pay || p.change !== undefined || p.name || p.edits || p.obs || (p.extras || []).length || p.semExt || p.newAddr || (s.step !== 'idle');
+    if (!understood && !p.question) { // ia dizer "nao entendi": antes ve se e um jeito comum de pedir o cardapio ou so um oi escrito errado
+      const x = nt.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); if (OLA.test(x) || CARDQ.test(x)) { s.fails = 0; return { replies: [hello(m, s)] }; }
+      if (/\b(a minha|o meu|de sempre|mesm[oa] (padrao|de|que|pedido)|padrao de|igual (a |ao )?(de )?ontem|de ontem)\b/.test(x)) { s.fails = 0; return { replies: [L(s, 'Boa! Qual você vai querer hoje?\n\n', '¡Bien! ¿Cuál vas a querer hoy?\n\n') + menuText(m, s)] }; }
+    }
     if (!understood && /\b(quero|queria|queremos|vou querer|me ve|manda|tem)\b/.test(nt)) return { replies: [L(s, 'Isso eu não tenho aqui 😅 Olha o que tem:\n', 'Eso no lo tengo aquí 😅 Mira lo que hay:\n') + menuText(m, s) + '\n\n' + PERSON(s)] };
     if (!understood) {
       if (/\?\s*$/.test(text)) { await deps.handoff({ phone, name, reason: 'Pergunta do cliente: ' + text.slice(0, 120), text }); return { replies: [L(s, 'Boa pergunta! Vou confirmar com a equipe e já te respondem. Enquanto isso, pode ir mandando o pedido. 😉', '¡Buena pregunta! Confirmo con el equipo y te responden. Mientras tanto, puedes enviar tu pedido. 😉')], handoff: 'pergunta' }; }
@@ -509,12 +536,19 @@ function makeBot(deps) {
   // guarda as conversas em andamento, para nao perder o pedido se o computador reiniciar
   const dump = () => JSON.stringify([...S].filter(([, v]) => deps.now() - (v.at || 0) < 6 * 3600e3));
   const restore = (txt) => { try { JSON.parse(txt).forEach(([k, v]) => S.set(k, v)); } catch (e) {} };
+  const repete = async (b) => { // terceira vez seguida com a mesma pergunta: o robo nao esta ajudando, chama uma pessoa
+    const r = await avisa(b), s = S.get(b.phone); if (!s || b.fromMe || !r || !r.replies || !r.replies.length) return r;
+    const k = r.replies[r.replies.length - 1].slice(-220) + JSON.stringify([s.d.items, s.d.drinks, s.d.delivery, s.d.address, s.d.pay, s.d.obs]); if (r.order || r.asked || r.handoff || /Sou o robô|Soy el robot/.test(r.replies[0])) { s.rep = 0; s.repK = ''; return r; }
+    if (k === s.repK) s.rep = (s.rep || 0) + 1; else { s.rep = 0; s.repK = k; } if (s.rep < 2) return r;
+    s.rep = 0; s.repK = ''; const mm = await deps.menu(), it = has(s) ? anotado(mm, s) : '', reason = 'Robô parou na mesma pergunta: ' + String(b.text || '').slice(0, 100) + (it ? ' (tinha anotado: ' + it + ')' : ''); await deps.handoff({ phone: b.phone, name: b.name, reason, text: b.text || '' });
+    if (!deps.observe) { s.mutedUntil = deps.now() + HUMAN_MUTE_MS; s.byHand = true; } reset(s); return { replies: [L(s, 'Chamei uma pessoa da equipe para te ajudar. Ela responde por aqui. 🙏', 'Llamé a una persona del equipo para ayudarte. Responde por aquí. 🙏')], handoff: reason };
+  };
   const avisa = async (b) => { // o frango de hoje e outro: diz antes de anotar
     const r = await onMessage(b); if ((b.kind || 'text') !== 'text' || !b.text || !r || !r.replies || !r.replies[0] || r.order || r.handoff) return r;
     const m = await deps.menu(); if (!m.open) return r; const o = outroFrango(b.text, parse(b.text, { dishes: m.dishes, drinks: m.drinks, extras: m.extras }), m.dishes); if (!o) return r;
     const s = S.get(b.phone); if (!s || !Object.keys(s.d.items).length) return r;
     r.replies[0] = L(s, `⚠️ Hoje não tem frango ${o.quis}. O de hoje é *${o.tem}*. Se não quiser, é só falar outro prato.\n\n`, `⚠️ Hoy el pollo es *${ESN[(m.dishes.find((d) => d.name === o.tem) || {}).slug] || o.tem}*. Si no quieres, dime otro plato.\n\n`) + r.replies[0]; return r;
   };
-  return { onMessage: avisa, tick, forget: (p) => S.delete(p), release: (p, at) => { const s = S.get(p); if (s && s.mutedUntil && at > s.mutedUntil - HUMAN_MUTE_MS) s.mutedUntil = 0; }, dump, restore, _state: S };
+  return { onMessage: repete, tick, forget: (p) => S.delete(p), release: (p, at) => { const s = S.get(p); if (s && s.mutedUntil && at > s.mutedUntil - HUMAN_MUTE_MS) s.mutedUntil = 0; }, dump, restore, _state: S };
 }
 module.exports = { makeBot };
