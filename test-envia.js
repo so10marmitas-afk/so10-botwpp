@@ -40,6 +40,9 @@ const quantos = async (falas, o = {}) => { const w = mundo(falas, o); w.anda(o.e
   q = await tst([['in', '', 'audio'], ...OK]); eq('teste: com audio, avisa', [q.length, /ouvir o áudio/.test(q[0] && q[0].notes)], [1, true]);
   eq('teste: sem prato nao vai', (await tst([['in', 'manda uma'], OK[2], OK[4]])).length, 0); eq('teste: so perguntou', (await tst([['in', 'tem frango assado?'], ['human', 'tem sim']])).length, 0); eq('teste: prato que nao tem', (await tst([['in', '1 frango ao molho'], OK[2], OK[4]])).length, 0);
   eq('teste: antes de ligar', (await tst(OK, { cfg: { ...TS, at: new Date(T + 60e3).toISOString() } })).length, 0); eq('teste: fechada', (await tst(OK, { fechada: true })).length, 0); eq('teste: antigo', (await tst(OK, { espera: 2 * 3600e3 })).length, 0);
+  q = await tst([['in', '1 frango assado'], ['in', 'Rua Verso 100'], ['human', '11926680866'], ['human', '30'], OK[4]]); eq('teste: total nao bate segura', q.length, 0);
+  q = await tst([['in', '1 frango assado'], OK[2]], { espera: 8 * 60e3 }); eq('teste: sem comprovante espera mais', q.length, 0); q = await tst([['in', '1 frango assado'], OK[2]], { espera: 16 * 60e3 }); eq('teste: sem comprovante, depois de 15 min', q.length, 1);
+  q = await tst([['in', '1 omelete e um suco'], OK[1], OK[2], ['human', '15'], OK[4]]); eq('teste: suco sem sabor', [q.length, /FALTA lançar 1 suco/.test(q[0] && q[0].notes)], [1, true]);
   // impressao desligada
   const deve = require('./impressora').deve, H = (m) => new Date(T + m * 60e3).toISOString(), ped = { created_at: H(0), printed_at: null };
   eq('impressao', [deve(ped, null), deve(ped, { off: true, at: H(-9) }), deve({ ...ped, printed_at: '1970-01-01T00:00:00+00:00' }, { off: true, at: H(-9) }), deve(ped, { off: false, at: H(5) }), deve(ped, { off: false, at: H(-5) }), deve({ ...ped, amended_at: H(9) }, { off: false, at: H(5) })], [true, false, true, false, true, true]);

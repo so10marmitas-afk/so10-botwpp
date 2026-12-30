@@ -3,11 +3,11 @@
 // So age com settings.order_mode = { auto: true, at }. Nunca manda combinado antigo nem o que tem duvida.
 // teste: true = manda tudo o que entendeu, mesmo faltando entrega, endereco, taxa ou audio, e escreve no pedido o que conferir.
 const R = require('./rascunho');
-const LEVE = ['se é entrega ou retirada', 'o endereço', 'a taxa', 'ouvir o áudio', 'o total não bate'];
+const LEVE = ['se é entrega ou retirada', 'o endereço', 'a taxa', 'ouvir o áudio', 'o sabor do suco']; // total que nao bate segura: quase sempre e item lido errado
 const podeTeste = (f) => !!f.deal && !f.dificil && Object.keys(f.dishes).some((k) => f.dishes[k] > 0) && f.falta.every((x) => LEVE.includes(x));
 const doTeste = (o, f) => { // o que nao se sabe vai escrito, nunca inventado
   if (o.is_delivery && !/[a-zà-ú]{3}/i.test(o.address)) o.address = 'CONFERIR o endereço na conversa';
-  o.notes = ['TESTE DO ROBÔ' + (f.falta.length ? '. Conferir: ' + f.falta.join(', ') : ''), o.notes].filter(Boolean).join('. '); return o;
+  o.notes = ['TESTE DO ROBÔ' + (f.falta.length ? '. Conferir: ' + f.falta.join(', ') : ''), f.any ? 'FALTA lançar ' + f.any + ' suco(s), cliente não disse o sabor' : '', o.notes].filter(Boolean).join('. '); return o;
 };
 module.exports = ({ api, now = Date.now }) => {
   let day = '', rows = [], last = 0, busy = false; const fails = {};
@@ -26,7 +26,7 @@ module.exports = ({ api, now = Date.now }) => {
         const L = by[phone].slice().sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id - b.id)), mine = orders.filter((o) => o.phone === phone), since = mine.length ? mine[mine.length - 1].created_at : null;
         let f = R.build(L, ctx, since); if (!f.deal || (!f.total && !cfg.teste)) continue;
         const t = Date.parse(f.markAt), quiet = now() - Date.parse(f.lastAt);
-        if (t < Date.parse(cfg.at || 0) || now() - t > (cfg.teste ? 90 : 30) * 60e3 || quiet < (cfg.teste ? 5 : 1) * 60e3) continue; // combinado agora, e a conversa parou (no teste espera 5 minutos: o cliente costuma completar)
+        if (t < Date.parse(cfg.at || 0) || now() - t > (cfg.teste ? 90 : 30) * 60e3 || quiet < (!cfg.teste ? 1 : f.proof || f.pay === 'dinheiro' ? 5 : 15) * 60e3) continue; // combinado agora, e a conversa parou (no teste espera 5 minutos, ou 15 sem comprovante: o cliente costuma completar)
         const key = R.key(f, phone); if ((fails[key] || 0) >= 3 || await api.isBlocked(phone)) continue;
         const cli = (await api.rest(`customers?phone=eq.${phone}&select=name,address`))[0] || {};
         f = R.build(L, { ...ctx, address: cli.address }, since); if (!(f.auto || (cfg.teste && podeTeste(f))) || Object.keys(f.dishes).some((k) => m.sold[k])) continue;

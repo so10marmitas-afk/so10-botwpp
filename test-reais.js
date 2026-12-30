@@ -23,5 +23,16 @@ const conversa = async (L) => { let t = Date.now(); const ord = [], hand = [], o
   let f = D([['in', '2 toscana mais 4 frango assado'], ['human', 'pix ou dinheiro'], ['in', 'Troco pra 100']]); ok('tela: troco e dinheiro', f.pay === 'dinheiro' && f.change === 10000, f); f = D([['in', '1 frango, pago no pix'], ['in', 'sem troco']]); ok('tela: pix continua pix', f.pay === 'pix', f.pay);
   f = D([['in', '1 omelete'], ['in', 'Rua Engenheiro Fulano 06\nNa rua do Quintal, em frente a praça.']]); ok('tela: rua com numero', /Fulano 06/.test(f.address), f.address); f = D([['in', 'Carne moída e zoiao']]); ok('tela: zoiao', f.ext.ovo === 1, f.ext);
   f = D([['in', '1 calabresa\n1 toscana\n3 sucos de manga'], ['in', 'Rua Teste 995'], ['in', 'Eu vou vir retirar'], ['human', '28']]); ok('tela: total sem taxa confirma retirada', f.delivery === false && !f.falta.includes('se é entrega ou retirada'), f.falta);
+  // semana 2: jeito de escrever que o robo leu errado no teste de envio
+  f = D([['in', 'Toscana 3'], ['in', 'Frango assado 2'], ['in', 'Av Teste 1000'], ['human', '50']]); ok('quantidade no fim', f.dishes.toscana === 3 && f.dishes.frango === 2 && f.fee === 0 && !f.falta.includes('a taxa'), [f.dishes, f.falta]);
+  f = D([['in', 'Omelete 10']]); ok('10 no fim nao e quantidade', f.dishes.omelete === 1, f.dishes);
+  f = D([['in', '1 toscana e um suco de manga'], ['in', 'Uma com toscana e a outra calabresa e o suco de manga']]); ok('repetiu o suco: um so', f.drinks.manga === 1, f.drinks);
+  f = D([['in', '2 toscana'], ['human', '20'], ['in', 'Certeza que é 20 ?']]); ok('pergunta nao vira endereco', !f.address, f.address);
+  f = D([['in', 'Manda duas de calabresa, por favor. R.Fulano de Tal,  41.']]); ok('R. colado', /^Rua Fulano de Tal/.test(f.address) && f.dishes.calabresa === 2, [f.address, f.dishes]);
+  f = D([['in', '1 omelete com calabresa'], ['human', '11926680866'], ['human', '10'], ['in', 'ok']]); ok('total nao bate aparece sem saber a entrega', !f.dishes.calabresa || f.falta.includes('o total não bate'), [f.dishes, f.falta]);
+  f = D([['in', '1 calabresa e um suco'], ['in', 'Rua Teste 100'], ['human', '15']]); ok('suco sem sabor entra na conta', f.fee === 200 && !f.falta.includes('o total não bate') && f.falta.includes('o sabor do suco'), [f.fee, f.falta]);
+  f = D([['in', '1 toscana s/m\n1 frango assado']]); ok('s/m vai na observacao', f.obs === '1 toscana s/m', f.obs);
+  f = D([['in', '1 toscana'], ['in', 'Aqui na borracharia do Teste'], ['human', '12']]); ok('lugar conhecido', f.address === 'borracharia do Teste' && f.falta.includes('o endereço'), [f.address, f.falta]);
+  f = D([['in', '1 toscana'], ['in', 'Rua Teste 9'], ['human', 'Fica 10 sem taxa'], ['human', '10']]); ok('sem taxa: a taxa falta', f.falta.includes('a taxa'), f.falta);
   console.log(bad ? bad + ' FALHARAM' : 'reais: TUDO OK'); process.exit(bad ? 1 : 0);
 })();

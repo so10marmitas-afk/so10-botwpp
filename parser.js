@@ -153,9 +153,18 @@ function precoExtras(p, lista) {
   (p.extras || []).forEach((e) => { const x = tem(e.k) || (/toscana|linguica/i.test(e.k) && tem('linguica')) || (e.prato && tem('mistura')); if (!x && e.k === 'mistura' && (lista || []).length) nao = true; else if (x) out[x.slug] = (out[x.slug] || 0) + e.q; else falta.push(e); });
   return { tem: out, nao, falta: falta.map((e) => (e.q > 1 ? e.q + ' ' : '') + 'adicional de ' + bonito(e.k)).join(', '), acha: tem };
 }
+// "Frango ao molho 2": quantidade no fim. So quando a linha e apenas o nome do prato (de 2 a 9: 10 pode ser o preco)
+function qtdNoFim(l, dishes) {
+  const m = /^\s*([^\d\n]{4,45}?)\s*[-:x]?\s*([2-9])\s*(?:por favor|pfv|pf)?[.!]*\s*$/i.exec(l); if (!m) return l;
+  const kn = new Set(dishes.flatMap((d) => { const k = dishKeys(d); return [...k.toks, ...k.al]; })), t = corrige(norm(m[1]).split(' '), dishes);
+  return t.some((x) => kn.has(x)) && t.every((x) => kn.has(x) || /^(con|com|ao|de|da|do|marmitas?|marmitex)$/.test(x)) ? m[2] + ' ' + m[1] : l;
+}
 function parse(text, ctx) {
   // ctx: { dishes:[{slug,name}], drinks:[{slug,name}] }
-  text = String(text || '').replace(/\b(?:e\s+|com\s+)?(?:(?:um|o|aquele)\s+)?zoi(?:[aã]o|udo|nho)(?![\wà-ú])/gi, 'com ovo').replace(/(^|\n|[.,]\s*)R\.?\s+(?=[A-ZÀ-Ý][^\n;]*\d)/g, '$1Rua '); // zoiao = ovo; "R Fulano, 41" = Rua
+  text = String(text || '').replace(/\b(?:e\s+|com\s+)?(?:(?:um|o|aquele)\s+)?zoi(?:[aã]o|udo|nho)(?![\wà-ú])/gi, 'com ovo').replace(/(^|\n|[.,]\s*)R(?:\.\s*|\s+)(?=[A-ZÀ-Ý][^\n;]*\d)/g, '$1Rua '); // zoiao = ovo; "R Fulano, 41" = Rua
+  text = text.replace(/,?\s*por favor,?\s*(?=com\s)/gi, ' '); // "feijao preto, por favor, com bisteca" e um prato so
+  text = text.replace(/\bfeij[oó]n(?:es)?\b/gi, 'feijão').replace(/\bcon (?=bistec)/gi, 'com ');
+  text = text.split('\n').map((l) => qtdNoFim(l, ctx.dishes || [])).join('\n');
   const lns = String(text || '').split('\n'), had = new Set(); // a mesma linha mandada duas vezes conta uma vez
   const raw = lns.filter((l) => { const k = norm(l); if (k.length > 3 && had.has(k)) return false; had.add(k); return true; }).join('\n');
   const O = observa(raw, ctx.dishes || [], ctx.extras), n = O.n.replace(/ +/g, ' ');
@@ -234,7 +243,7 @@ function parse(text, ctx) {
   const emoji = !n && /^[\s\u{1F44D}\u{1F44C}\u2705\u{1F3FB}-\u{1F3FF}\uFE0F]+$/u.test(raw) && raw.trim().length > 0;
   out.yes = emoji || (tokens.length > 0 && tokens.length <= 9 && tokens.some((t) => YES.has(t)) && tokens.every((t) => YES.has(t) || FILL.has(t)));
   out.saidYes = out.yes || YES.has(tokens[0]);
-  out.more = /\b(mais|tambem|adiciona|acrescenta|inclui|outro|outra|coloca|bota|poe|otro|otra|tambien|agrega)\b/.test(n);
+  out.more = /\b(mais|tambem|adiciona|acrescenta|inclui|outro|outra|coloca|bota|poe|otro|otra|tambien|agrega)\b/.test(n.replace(/\b(uma? .{3,40}?) (?:e )?(?:a |o )?outr[ao]\b/, '$1')); // "uma de X e a outra de Y" e lista, nao acrescimo
   out.only = /\b(so|somente|apenas|solo)\b/.test(n) && !/\bso isso\b/.test(n) && !/\b(?:so|somente|apenas) (?:com )?(?:o |a )?(macarrao|arroz|feijao|farofa|mistura)\b/.test(n);
   // "vai ser tudo frango": todas as marmitas sao desse prato
   { const ks = Object.keys(out.items); if (ks.length === 1 && bare.length && /\b(tudo|todas|todos)\b/.test(n) && !/\btudo (bem|bom|certo|joia|em paz)\b/.test(n)) { out.all = ks[0]; if (said) out.said = said; } }
